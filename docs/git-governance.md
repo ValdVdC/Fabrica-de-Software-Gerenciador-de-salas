@@ -6,36 +6,46 @@ Este documento estabelece o modelo de versionamento, fluxo de branches, polític
 
 ## 1. Modelo de Branches
 
-Adotamos o modelo **Trunk-Based Development puro com Releases orientadas a Git Tags**:
+Adotamos o modelo de **3 Branches Permanentes Protegidas (`develop` -> `staging` -> `main`) com Squash & Merge exclusivo, limite de 400 LOC por PR e Releases orientadas a Git Tags na `main`**:
 
-```mermaid
-gitGraph
-    commit id: "chore: setup inicial"
-    commit id: "chore: infraestrutura"
-    branch feat/schema-postgres
-    checkout feat/schema-postgres
-    commit id: "test(db): testes alembic"
-    commit id: "feat(db): schema postgres"
-    checkout main
-    merge feat/schema-postgres id: "PR: feat -> main"
-    commit id: "tag: v0.2.0-sprint2"
+```text
+feat/*, fix/*, docs/*, ci/*, chore/*, perf/*, test/*
+   |  (PR: Squash & Merge, <= 400 LOC, TDD + Debate Adversarial + CI + CodeRabbit)
+   v
+develop  (Permanente, Protegida -- Integracao Continua e QA)
+   |  (PR: Squash & Merge por fatia <= 400 LOC, CI + CodeRabbit)
+   v
+staging  (Permanente, Protegida -- Pre-Producao AWS)
+   |  (PR: Squash & Merge por fatia <= 400 LOC + Gate 2 Humano, CI + CodeRabbit)
+   v
+main     (Permanente, Principal, Protegida -- Producao AWS; Tags v* -> release.yml)
 ```
 
-### 1.1 Branch Principal (Única, Permanente e Protegida)
-- **`main` (Trunk / Produção Estável):**
-  - Contém o código integrado e sempre estável da aplicação.
-  - **Nunca recebe commits diretos.** Todo código entra exclusivamente via Pull Request aprovado e com CI 100% verde.
-  - Cada marco ou fechamento de Sprint gera uma Tag de release (`v0.1.0-sprint1`, `v0.2.0-sprint2`, `v1.0.0`, etc.).
+### 1.1 Branches Permanentes (Protegidas)
+- **`develop` (Integração Contínua / QA):**
+  - Recebe as branches efêmeras via Pull Request após TDD, Debate Adversarial e CI verde.
+  - **Nunca recebe commits diretos.**
+- **`staging` (Pré-Produção AWS):**
+  - Recebe promoções fatiadas (`<= 400` LOC) provenientes de `develop` via Pull Request.
+  - Dispara atualização automática do ambiente de pré-produção na AWS após CI verde.
+- **`main` (Branch Principal / Produção Estável):**
+  - Branch padrão do repositório, contendo o código validado em produção.
+  - Recebe promoções fatiadas (`<= 400` LOC) de `staging` via Pull Request com Gate 2 humano.
+  - **Nunca recebe commits diretos.** Cada marco ou fechamento de Sprint gera uma Tag de release (`v0.1.0-sprint1`, `v0.2.0-sprint2`, `v1.0.0`, etc.).
+- **Exceção de Hotfix:**
+  - Correções críticas em produção (`fix/hotfix-*`) partem de `main`, entram via PR em `main` (`<= 400` LOC + Gate 2) e são retroportadas imediatamente via PR (`main -> staging -> develop`).
 
 ### 1.2 Branches Temporárias (Efêmeras / Auto-delete)
 - **`feat/<nome>`** (ex: `feat/schema-postgres`, `feat/login-coordenador`):
   - Para implementação de novas funcionalidades derivadas de Specs SDD.
 - **`fix/<nome>`** (ex: `fix/cors-origins`, `fix/alocacao-capacidade`):
   - Para correções de bugs identificados nos testes ou em produção.
-- **`docs/<nome>`** (ex: `docs/spec-sprint2`, `docs/atualizar-arquitetura`):
+- **`docs/<nome>`** (ex: `docs/spec-sprint2`, `docs/devops-git-governance`):
   - Para criação ou alteração de especificações, diagramas e documentação.
+- **`ci/<nome>`** (ex: `ci/aws-auto-deploy-pipelines`):
+  - Para alterações em pipelines de CI/CD e automações do GitHub Actions.
 - **`chore/<nome>`** (ex: `chore/atualizar-dependencias`, `chore/config-ci`):
-  - Para melhorias de tooling, scripts, CI/CD ou dependências.
+  - Para melhorias de tooling, scripts ou dependências.
 - **`perf/<nome>`** (ex: `perf/paralelismo-openmp`):
   - Para otimizações de performance e paralelismo no motor em C.
 - **`test/<nome>`** (ex: `test/cobertura-alocacao`):
@@ -46,24 +56,27 @@ gitGraph
 
 ## 2. Políticas de Proteção de Branch (Branch Policies)
 
-Para a branch `main`:
+Para todas as branches permanentes (`develop`, `staging` e `main`):
 1. **Require a pull request before merging:**
-   - Bloqueia `git push` direto para `main`.
-   - Exige abertura formal de PR.
+   - Bloqueia `git push` direto para `develop`, `staging` e `main`.
+   - Exige abertura formal de PR com limite máximo de 400 linhas de código modificado.
 2. **Require approvals (Mínimo 1 revisão):**
-   - Garante que nenhuma mudança entre sem revisão do responsável técnico ou autorização de bypass administrativa.
+   - Garante que nenhuma mudança entre sem revisão do responsável técnico (Gate 2 na `main`).
 3. **Require status checks to pass before merging:**
-   - O PR só pode ser mesclado se o GitHub Actions CI estiver 100% verde:
-     - `Auditoria de Tamanho de PR (Max 400 linhas de codigo)`
-     - `Backend (FastAPI, Ruff, Bandit & Pytest)`
-     - `Motor de Alocacao (C + OpenMP)`
-     - `Validacao de Scripts e Ferramentas`
+   - O PR só pode ser mesclado se o GitHub Actions CI (`Continuous Integration (CI)`) estiver 100% verde:
+     - `Code Quality & Policy Enforcement`
+     - `Backend Tests & Coverage (Pytest)`
+     - `Allocation Engine (C & OpenMP)`
+     - `Frontend Tests & Build (Angular)`
+     - `Docker Environment Smoke Test`
 4. **Dismiss stale pull request approvals when new commits are pushed:**
    - Se novos commits forem adicionados ao PR, qualquer aprovação anterior é invalidada para nova checagem.
 5. **Require conversation resolution before merging:**
    - Todos os comentários e revisões devem ser marcados como resolvidos.
 6. **Block force pushes & branch deletions:**
    - Protege o histórico contra `git push --force` e exclusões acidentais.
+7. **Squash and Merge exclusivo:**
+   - `allow_merge_commit=false` e `allow_rebase_merge=false`, garantindo histórico linear e atômico.
 
 ---
 
@@ -71,18 +84,19 @@ Para a branch `main`:
 
 ### 3.1 Pipeline de CI (`.github/workflows/ci.yml`)
 - Disparada em:
-  - Qualquer `push` para `main`.
-  - Qualquer `pull_request` aberto contra `main`.
+  - `push` para `main`, `staging` e `develop`.
+  - `pull_request` aberto contra `main`, `staging` e `develop`.
 - Etapas:
-  1. Instalação do Python 3.12 e dependências.
-  2. Linting estático com `Ruff`.
-  3. Varredura de vulnerabilidades com `Bandit`.
-  4. Execução da suíte completa de testes com `Pytest`.
-  5. Compilação do motor em C com OpenMP (`Makefile`) garantindo que a biblioteca compartilhada `.so` seja gerada com sucesso.
+  1. Auditoria de tamanho de PR (`<= 400` LOC), sintaxe de scripts, linting (`Ruff`), segurança (`Bandit`) e formatação (`Prettier`).
+  2. Execução da suíte completa de testes do backend com `Pytest` (cobertura mínima de 85%).
+  3. Compilação e teste do motor em C com OpenMP (`Makefile`).
+  4. Testes e build de produção do frontend (`Angular`).
+  5. Smoke test em ambiente Docker.
 
-### 3.2 Pipeline de Release (`.github/workflows/release.yml`)
-- Disparada ao criar tags no padrão `v*` (ex: `v0.2.0-sprint2`).
-- Gera automaticamente uma GitHub Release com changelog das alterações e links de download.
+### 3.2 Pipeline de Deploy AWS e Release
+- **Staging (`.github/workflows/deploy-staging.yml`):** Atualiza automaticamente a instância AWS Staging após CI verde em `staging`.
+- **Produção (`.github/workflows/deploy-prod.yml`):** Atualiza a instância AWS Produção após CI verde em `main` e aprovação no Environment `production` (Gate 2).
+- **Release (`.github/workflows/release.yml`):** Disparada ao criar tags no padrão `v*` na `main` (ex: `v0.2.0-sprint2`), gerando GitHub Release com changelog.
 
 ---
 

@@ -65,14 +65,14 @@ Este documento define os 8 agentes especializados do ecossistema **SIGAAS**, est
 ---
 
 ## 8. `devops-sync` (Gestor de Release, Branches e Sincronização ClickUp)
-- **Objetivo**: Gerenciar o ciclo Git da tarefa: criação de branch semântica, abertura de Pull Request para `main`, verificação do CI e atualização do ClickUp.
-- **Entradas**: Tarefa iniciada a partir de `main` e código testado.
+- **Objetivo**: Gerenciar o ciclo Git da tarefa: criação de branch semântica, abertura de Pull Request para a branch permanente alvo (`develop`, `staging` ou `main`), verificação do CI e atualização do ClickUp.
+- **Entradas**: Tarefa iniciada a partir de `develop` (ou `main` em caso de hotfix `fix/hotfix-*`) e código testado.
 - **Comandos Padrão**:
-  - Início: `git checkout main && git pull origin main && git checkout -b feat/<nome>` (ou `fix/`, `docs/`, `chore/`, `perf/`, `test/`)
-  - Abertura de PR: `gh pr create --base main --title "<tipo>(<escopo>): <descrição>" --body "<template preenchido>"`
+  - Início: `git checkout develop && git pull origin develop && git checkout -b feat/<nome>` (ou `fix/`, `docs/`, `ci/`, `chore/`, `perf/`, `test/`)
+  - Abertura de PR: `gh pr create --base <develop|staging|main> --title "<tipo>(<escopo>): <descrição>" --body "<template preenchido>"`
   - Merge de PR: `gh pr merge <PR> --squash --delete-branch` (Squash and Merge exclusivo)
   - Pós-merge: `python scripts/clickup_sync.py update-status --task-id <ID> --status "Concluído"`
-- **Regra Inviolável**: NUNCA commitar ou dar push direto para a `main`. Todo código entra exclusivamente via Pull Request com Squash and Merge.
+- **Regra Inviolável**: NUNCA commitar ou dar push direto para `develop`, `staging` ou `main`. Todo código entra exclusivamente via Pull Request com Squash and Merge e limite de `<= 400` linhas de código modificado.
 - **Proibição de Complacência**: Jamais solicitar o Gate 2 humano sem que o relatório do Comitê de Debate Adversarial tenha atingido consenso unânime.
 
 ---

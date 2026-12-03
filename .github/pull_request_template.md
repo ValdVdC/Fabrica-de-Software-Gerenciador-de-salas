@@ -12,15 +12,18 @@ Breve descricao do que este Pull Request implementa ou corrige.
 
 ---
 
-## Checklist SDD & TDD (Inviolavel)
-- [ ] **Spec Aprovada:** A especificacao foi previamente aprovada no Gate 1.
-- [ ] **Fase RED cumprida:** Foram escritos testes automatizados antes da implementacao.
-- [ ] **Fase GREEN cumprida:** Todos os testes unitarios e de integracao estao passando (100% verde).
-- [ ] **Limite de Diff:** PR contem no maximo 300 a 400 linhas de codigo modificado.
+## Checklist SDD, TDD & Governanca (Inviolavel)
+- [ ] **Spec Aprovada (Gate 1):** A especificacao foi previamente aprovada antes da implementacao.
+- [ ] **Fluxo de Branches (3 Permanentes):** Branch alvo correta (`develop` -> `staging` -> `main`, ou hotfix `fix/hotfix-*` em `main`).
+- [ ] **Fase RED cumprida:** Foram escritos testes automatizados antes da implementacao (quando aplicavel).
+- [ ] **CI Verde:** Todos os checks de CI estao passando (`Code Quality`, `Pytest >= 85%`, `Motor C`, `Angular`, `Docker Smoke`).
+- [ ] **Limite de Diff:** PR contem no maximo 300 a 400 linhas de codigo de producao modificado (`<= 400 LOC`).
+- [ ] **Debate Adversarial:** Comite adversarial executado sem vetos bloqueantes antes da abertura do PR.
+- [ ] **Gate 2 Humano:** Aprovacao humana explicita solicitada para schema/migrations, Motor C, alocacao/IA, Docker prod/monitoring, deploy ou promocao para `main`.
 - [ ] **Sem Logica no Frontend:** Nenhuma regra de negocio pesada foi colocada no Angular.
 - [ ] **Sem Banco no Motor C:** O modulo C permanece isolado e sem dependencias externas.
 - [ ] **Migration Alembic:** Se houve alteracao de banco de dados, a migration foi gerada e testada.
-- [ ] **Status ClickUp:** Tarefa no ClickUp atualizada para `Review` ou `Concluido`.
+- [ ] **Status ClickUp:** Tarefa no ClickUp atualizada para `teste` / `Review` ou `Concluido`.
 
 ---
 

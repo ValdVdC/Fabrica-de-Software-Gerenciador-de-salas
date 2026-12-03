@@ -73,20 +73,22 @@ Equipe com papéis fixos:
 ---
 
 ## 6. Política de Branches, PRs e Limite de Diff (Inviolável)
-1. **Zero Push Direto**: Ninguém (humano ou agente) faz `git push` direto para `main`. A branch `main` é protegida e representa o estado contínuo e estável do produto.
-2. **Fluxo de Branches (Trunk-Based Development)**:
-   - Todo trabalho começa criando uma branch semântica a partir de `main`: `git checkout -b feat/<nome>` (ou `fix/<nome>`, `docs/<nome>`, `chore/<nome>`, `perf/<nome>`, `test/<nome>`).
-   - Ao concluir a tarefa, o agente `devops-sync` abre o PR mirando a `main`: `gh pr create --base main`.
+1. **Zero Push Direto (3 Branches Permanentes Protegidas)**: Ninguém (humano ou agente) faz `git push` direto para `develop`, `staging` ou `main`. As três branches permanentes são protegidas, sendo `main` a branch principal e fonte exclusiva de produção e tags de release.
+2. **Fluxo de Branches (3 Branches Permanentes + Efêmeras)**:
+   - **Hierarquia de promoção:** `develop` (Integração Contínua / QA) -> `staging` (Pré-produção AWS) -> `main` (Principal / Produção AWS).
+   - Todo trabalho ordinário começa criando uma branch semântica a partir de `develop`: `git checkout -b feat/<nome>` (ou `fix/<nome>`, `docs/<nome>`, `ci/<nome>`, `chore/<nome>`, `perf/<nome>`, `test/<nome>`).
+   - Ao concluir a tarefa, o agente `devops-sync` abre o PR mirando a branch alvo (`develop` para entregas de sprint, e promoção por fatia `develop -> staging -> main` via PRs individuais): `gh pr create --base <develop|staging|main>`.
+   - **Exceção de Hotfix:** Correções críticas em produção (`fix/hotfix-*`) partem de `main`, entram via PR em `main` (`<= 400` LOC + Gate 2) e são retroportadas imediatamente via PR (`main -> staging -> develop`).
    - O PR passa obrigatoriamente por todos os checks de CI (Pytest >=85%, Motor C, Diff <= 400 linhas) e CodeRabbit AI.
    - Após aprovação humana e merge, o GitHub exclui a branch efêmera automaticamente (*auto-delete*).
    - Ao final da Sprint ou marco estável, a Release é publicada via Git Tag na `main` (`v*.*.*-sprint*` ou `v*.*.*`), acionando o workflow de deploy/release.
 3. **Squash and Merge Exclusivo e Obrigatório**:
-   - Todo merge para a `main` DEVE ser realizado obrigatoriamente via **Squash and Merge** (`gh pr merge <PR> --squash --delete-branch`).
+   - Todo merge para `develop`, `staging` e `main` DEVE ser realizado obrigatoriamente via **Squash and Merge** (`gh pr merge <PR> --squash --delete-branch`).
    - O repositório no GitHub está configurado com `allow_merge_commit=false` e `allow_rebase_merge=false`, tornando tecnicamente impossível a criação acidental de commits de merge tradicionais ou rebase via interface web ou CLI.
-   - Cada PR condensado resulta em exatamente 1 commit atômico e linear na branch `main`, preservando o histórico limpo, rastreável e aderente aos Conventional Commits (`<tipo>(<escopo>): <descrição curta> (#<PR>)`).
+   - Cada PR condensado resulta em exatamente 1 commit atômico e linear na branch de destino, preservando o histórico limpo, rastreável e aderente aos Conventional Commits (`<tipo>(<escopo>): <descrição curta> (#<PR>)`).
    - O título do commit condensado segue o padrão Conventional Commits do PR (`PR_TITLE`) e o corpo registra a descrição do PR (`PR_BODY`), suprimindo commits intermediários de desenvolvimento.
 4. **Limite de Diff por PR**:
-   - Cada PR deve conter no **máximo 300 a 400 linhas de código modificado** (excluindo migrações de banco ou lockfiles).
+   - Cada PR deve conter no **máximo 300 a 400 linhas de código modificado** (excluindo migrações de banco ou lockfiles), inclusive nas promoções `develop -> staging` e `staging -> main`.
    - Se uma feature exigir mais código, o `planner-sdd` deve fatiá-la em subtarefas com PRs incrementais e testáveis.
 
 ---
