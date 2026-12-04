@@ -12,6 +12,15 @@ dist
 __pycache__
 **/__pycache__
 .venv
+**/.venv
+.env
+.env.*
+!.env.*.example
+*.db
+sigaas_local.db
+*.so
+*.dll
 *.log
+reports/
 docs/
 *.md
