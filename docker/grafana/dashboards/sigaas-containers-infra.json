@@ -1,0 +1,138 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "sigaas-zabbix"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "sigaas-zabbix"
+          },
+          "group": { "filter": "/.*/" },
+          "host": { "filter": "sigaas-ec2-host" },
+          "item": { "filter": "/CPU.*utilization|Container.*CPU/" },
+          "queryType": "0",
+          "refId": "A"
+        }
+      ],
+      "title": "Uso de CPU - Host e Conteineres Docker",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "sigaas-zabbix"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "sigaas-zabbix"
+          },
+          "group": { "filter": "/.*/" },
+          "host": { "filter": "sigaas-ec2-host" },
+          "item": { "filter": "/Memory.*usage|Container.*Memory/" },
+          "queryType": "0",
+          "refId": "A"
+        }
+      ],
+      "title": "Consumo de Memoria RSS - Conteineres Docker",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "sigaas-zabbix"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 3,
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "sigaas-zabbix"
+          },
+          "group": { "filter": "/.*/" },
+          "host": { "filter": "sigaas-ec2-host" },
+          "item": { "filter": "/Docker: Containers running|Container.*Status/" },
+          "queryType": "0",
+          "refId": "A"
+        }
+      ],
+      "title": "Estado e Contagem de Conteineres em Execucao",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "alexanderzobnin-zabbix-datasource",
+        "uid": "sigaas-zabbix"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "targets": [
+        {
+          "datasource": {
+            "type": "alexanderzobnin-zabbix-datasource",
+            "uid": "sigaas-zabbix"
+          },
+          "group": { "filter": "/.*/" },
+          "host": { "filter": "sigaas-ec2-host" },
+          "item": { "filter": "/Uptime|Restart/" },
+          "queryType": "0",
+          "refId": "A"
+        }
+      ],
+      "title": "Uptime e Reinicializacoes de Conteineres",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["sigaas", "docker", "zabbix"],
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "browser",
+  "title": "SIGAAS - Infraestrutura e Conteineres Docker",
+  "uid": "sigaas-containers-infra",
+  "version": 1
+}
