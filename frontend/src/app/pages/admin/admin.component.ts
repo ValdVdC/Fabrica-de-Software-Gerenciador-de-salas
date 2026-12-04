@@ -96,7 +96,9 @@ import { IaService, SugestaoRemanejamento } from '../../services/ia.service';
                     @if (podeGerenciar()) {
                     <div class="actions-cell">
                       <button type="button" class="btn-action btn-edit" (click)="iniciarEdicao(sala)" [disabled]="adminService.isLoading()">Editar</button>
+                      @if (isAdmin()) {
                       <button type="button" class="btn-action btn-delete" (click)="excluirSala(sala)" [disabled]="adminService.isLoading()">Excluir</button>
+                      }
                     </div>
                     } @else { <span>-</span> }
                   </td>
@@ -179,9 +181,11 @@ import { IaService, SugestaoRemanejamento } from '../../services/ia.service';
             <button type="button" (click)="executarAlocacao()" [disabled]="alocacaoService.isLoading() || campusId <= 0" class="btn-primary">
               {{ alocacaoService.isLoading() ? 'Processando...' : 'Executar Alocacao Inteligente' }}
             </button>
+            @if (isAdmin()) {
             <button type="button" (click)="executarBenchmark('medio')" [disabled]="alocacaoService.isLoading()" class="btn-secondary">
               Benchmark Cientifico
             </button>
+            }
           </div>
         </div>
         }
@@ -428,7 +432,8 @@ export class AdminComponent implements OnInit {
     'salas',
   );
   readonly mensagemSucesso = signal<string | null>(null);
-  readonly podeGerenciar = computed(() => this.authService.hasRole('admin'));
+  readonly podeGerenciar = computed(() => this.authService.canManageCampus());
+  readonly isAdmin = computed(() => this.authService.isAdminOnly());
 
   campusId = 0;
   formBloco = '';
@@ -634,7 +639,7 @@ export class AdminComponent implements OnInit {
   }
 
   excluirSala(sala: Sala): void {
-    if (!this.podeGerenciar() || this.adminService.isLoading()) return;
+    if (!this.isAdmin() || this.adminService.isLoading()) return;
     this.adminService.excluirSala(sala.id).subscribe({
       next: () => {
         this.mensagemSucesso.set(`Sala ${sala.bloco} - ${sala.numero} excluida com sucesso.`);
@@ -746,7 +751,7 @@ export class AdminComponent implements OnInit {
   }
 
   executarBenchmark(cenario: string = 'medio'): void {
-    if (!this.podeGerenciar() || this.alocacaoService.isLoading()) return;
+    if (!this.isAdmin() || this.alocacaoService.isLoading()) return;
     this.alocacaoService
       .executarBenchmark({
         cenario,

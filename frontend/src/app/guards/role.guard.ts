@@ -7,6 +7,9 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const router = inject(Router);
 
   if (!authService.isAuthenticated()) {
+    if (authService.getToken()) {
+      authService.logout();
+    }
     return router.createUrlTree(['/login']);
   }
 
@@ -16,6 +19,7 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
     expectedRoles ??
     (Array.isArray(expectedRole) ? expectedRole : expectedRole ? [expectedRole] : []);
   if (roles.length === 0) {
+    authService.logout();
     return router.createUrlTree(['/login']);
   }
 

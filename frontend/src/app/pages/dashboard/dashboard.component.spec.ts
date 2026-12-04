@@ -14,6 +14,7 @@ import {
   DashboardOcupacaoRead,
 } from '../../services/dashboard.service';
 import { AuthService } from '../../services/auth.service';
+import { seedAuthViaLogin } from '../../testing/auth-test-helper';
 import { ShellComponent } from '../../layout/shell/shell.component';
 import { roleGuard } from '../../guards/role.guard';
 import { routes } from '../../app.routes';
@@ -103,7 +104,7 @@ describe('DashboardComponent & Roteamento', () => {
   }
 
   it('deve renderizar indicadores consolidados e contagens de sugestoes por status', () => {
-    authService.setRole('coordenador');
+    seedAuthViaLogin(authService, httpMock, 'coordenador');
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -122,7 +123,7 @@ describe('DashboardComponent & Roteamento', () => {
   });
 
   it('deve mapear estritamente o padrao ISO 8601 (0=Segunda-feira ate 6=Domingo) e os 4 turnos nos graficos SVG', () => {
-    authService.setRole('secretaria');
+    seedAuthViaLogin(authService, httpMock, 'secretaria');
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -143,13 +144,13 @@ describe('DashboardComponent & Roteamento', () => {
   });
 
   it('deve exibir seletor de filtro por campus apenas para perfil admin e recarregar dados', () => {
-    authService.setRole('coordenador');
+    seedAuthViaLogin(authService, httpMock, 'coordenador');
     fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     flushDashboardData();
     expect(fixture.nativeElement.querySelector('#filtro-campus')).toBeNull();
 
-    authService.setRole('admin');
+    seedAuthViaLogin(authService, httpMock, 'admin');
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -170,7 +171,7 @@ describe('DashboardComponent & Roteamento', () => {
   });
 
   it('deve exibir estado vazio quando nao houver horarios alocados ou eventos recentes', () => {
-    authService.setRole('admin');
+    seedAuthViaLogin(authService, httpMock, 'admin');
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -196,7 +197,7 @@ describe('DashboardComponent & Roteamento', () => {
   });
 
   it('deve exibir alerta de erro quando a API retornar falha HTTP', () => {
-    authService.setRole('admin');
+    seedAuthViaLogin(authService, httpMock, 'admin');
     fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
 
@@ -224,16 +225,16 @@ describe('DashboardComponent & Roteamento', () => {
     const stateSnap = { url: '/dashboard' } as RouterStateSnapshot;
 
     for (const allowedRole of ['admin', 'coordenador', 'secretaria'] as const) {
-      authService.setRole(allowedRole);
+      seedAuthViaLogin(authService, httpMock, allowedRole);
       const res = TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap));
       expect(res).toBeTrue();
     }
 
-    authService.setRole('professor');
+    seedAuthViaLogin(authService, httpMock, 'professor');
     const resProf = TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap));
     expect(resProf).toEqual(router.createUrlTree(['/professor']));
 
-    authService.setRole('aluno');
+    seedAuthViaLogin(authService, httpMock, 'aluno');
     const resAluno = TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap));
     expect(resAluno).toEqual(router.createUrlTree(['/aluno']));
   });
@@ -242,14 +243,14 @@ describe('DashboardComponent & Roteamento', () => {
     const shellFixture = TestBed.createComponent(ShellComponent);
 
     for (const role of ['admin', 'coordenador', 'secretaria'] as const) {
-      authService.setRole(role);
+      seedAuthViaLogin(authService, httpMock, role);
       shellFixture.detectChanges();
       const navText = shellFixture.nativeElement.querySelector('.header-nav')?.textContent ?? '';
       expect(navText).toContain('Dashboard');
     }
 
     for (const role of ['professor', 'aluno'] as const) {
-      authService.setRole(role);
+      seedAuthViaLogin(authService, httpMock, role);
       shellFixture.detectChanges();
       const navText = shellFixture.nativeElement.querySelector('.header-nav')?.textContent ?? '';
       expect(navText).not.toContain('Dashboard');

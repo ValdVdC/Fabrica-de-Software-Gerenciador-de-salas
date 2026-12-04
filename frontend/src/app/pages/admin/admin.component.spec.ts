@@ -102,13 +102,19 @@ describe('AdminComponent', () => {
       },
     );
 
-    authServiceSpy = jasmine.createSpyObj('AuthService', ['hasRole'], {
-      currentUser: mockCurrentUser.asReadonly(),
-      currentRole: computed(() => mockCurrentUser()?.perfil ?? null),
-    });
-    authServiceSpy.hasRole.and.callFake((r: string) => {
+    authServiceSpy = jasmine.createSpyObj(
+      'AuthService',
+      ['hasRole', 'isAdminOnly', 'canManageCampus'],
+      {
+        currentUser: mockCurrentUser.asReadonly(),
+        currentRole: computed(() => mockCurrentUser()?.perfil ?? null),
+      },
+    );
+    authServiceSpy.hasRole.and.callFake((r: string) => mockCurrentUser()?.perfil === r);
+    authServiceSpy.isAdminOnly.and.callFake(() => mockCurrentUser()?.perfil === 'admin');
+    authServiceSpy.canManageCampus.and.callFake(() => {
       const p = mockCurrentUser()?.perfil;
-      return p === r || (r === 'admin' && p === 'coordenador');
+      return p === 'admin' || p === 'coordenador';
     });
 
     alocacaoServiceSpy = jasmine.createSpyObj(
@@ -598,5 +604,32 @@ describe('AdminComponent', () => {
     });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="alocacao-backend-card"]')).toBeNull();
+  });
+
+  it('oculta e bloqueia Excluir Sala e Benchmark Cientifico para perfil coordenador, mantendo edicao e alocacao', () => {
+    mockCurrentUser.set({
+      id: 2,
+      nome: 'Coordenador Campus',
+      email: 'coord@sigaas.edu',
+      perfil: 'coordenador',
+      campus_id: 2,
+    });
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(component.podeGerenciar()).toBeTrue();
+    expect(component.isAdmin()).toBeFalse();
+    expect(el.querySelector('.btn-edit')).not.toBeNull();
+    expect(el.querySelector('.btn-delete')).toBeNull();
+
+    component.excluirSala(mockSalas()[0]);
+    expect(adminServiceSpy.excluirSala).not.toHaveBeenCalled();
+
+    component.selecionarAba('alocacao');
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Benchmark Cientifico');
+
+    component.executarBenchmark('medio');
+    expect(alocacaoServiceSpy.executarBenchmark).not.toHaveBeenCalled();
   });
 });

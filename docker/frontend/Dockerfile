@@ -19,7 +19,7 @@ RUN rm -rf /etc/nginx/conf.d/*
 COPY docker/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copia artefatos estaticos gerados no build
-COPY --from=builder /app/dist/frontend-init/browser /usr/share/nginx/html
+COPY --from=builder /app/dist/sigaas-frontend/browser /usr/share/nginx/html
 
 EXPOSE 80
 
