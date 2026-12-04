@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { ShellComponent } from '../layout/shell/shell.component';
@@ -10,24 +10,37 @@ import { AlunoComponent } from './aluno/aluno.component';
 import { AuthService } from '../services/auth.service';
 import { SecretariaService, Matricula } from '../services/secretaria.service';
 import { HorarioService } from '../services/horario.service';
+import { seedAuthViaLogin } from '../testing/auth-test-helper';
 
 describe('Componentes Shell, Login e Aluno', () => {
-  let auth: AuthService, router: Router;
+  let auth: AuthService;
+  let router: Router;
+  let httpMock: HttpTestingController;
+
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [ShellComponent, LoginComponent],
-      providers: [AuthService, provideRouter([])],
+      providers: [AuthService, provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     auth = TestBed.inject(AuthService);
     router = TestBed.inject(Router);
+    httpMock = TestBed.inject(HttpTestingController);
     spyOn(router, 'navigate');
   });
+
+  afterEach(() => {
+    httpMock.verify();
+    localStorage.clear();
+  });
+
   it('deve deslogar no shell e redirecionar para login', () => {
-    auth.setRole('admin');
+    seedAuthViaLogin(auth, httpMock, 'admin');
     TestBed.createComponent(ShellComponent).componentInstance.sair();
     expect(auth.currentRole()).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
+
   it('deve renderizar layout institucional limpo sem atalhos de demonstracao ou toggle de senha', () => {
     const fixture = TestBed.createComponent(LoginComponent);
     fixture.detectChanges();
@@ -45,8 +58,9 @@ describe('Componentes Shell, Login e Aluno', () => {
     expect(el.querySelector('.btn-toggle-eye')).toBeNull();
     expect(el.querySelector('.login-wrapper')).toBeNull();
   });
-  it('deve exibir rotulos padronizados com icones SVG sobrios no shell e omitir menus restritos por perfil', () => {
-    auth.setRole('admin');
+
+  it('deve exibir rotulos padronizados com icones Lucide sobrios no shell e alinhar menus ao RBAC do backend', () => {
+    seedAuthViaLogin(auth, httpMock, 'admin');
     const fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -55,29 +69,42 @@ describe('Componentes Shell, Login e Aluno', () => {
       Array.from(el.querySelectorAll('.nav-link')).map((a) => a.textContent?.trim());
 
     expect(el.querySelector('.user-avatar')).toBeNull();
-    expect(getLinks()).toEqual(['Administracao', 'Dashboard', 'Relatorios', 'Historico']);
+    expect(getLinks()).toEqual([
+      'Administração',
+      'Secretaria Acadêmica',
+      'Dashboard',
+      'Relatórios',
+      'Histórico',
+    ]);
     expect(el.querySelector('.nav-link svg')).not.toBeNull();
     expect(el.querySelector('.btn-logout svg')).not.toBeNull();
     expect(el.querySelector('.role-badge')?.textContent?.trim()).toBe('Administrador');
 
-    auth.setRole('coordenador');
+    seedAuthViaLogin(auth, httpMock, 'coordenador');
     fixture.detectChanges();
-    expect(getLinks()).toEqual(['Administracao', 'Dashboard', 'Relatorios', 'Historico']);
+    expect(getLinks()).toEqual([
+      'Administração',
+      'Secretaria Acadêmica',
+      'Dashboard',
+      'Relatórios',
+      'Histórico',
+    ]);
 
-    auth.setRole('secretaria');
+    seedAuthViaLogin(auth, httpMock, 'secretaria');
     fixture.detectChanges();
-    expect(getLinks()).toEqual(['Secretaria Academica', 'Dashboard', 'Relatorios']);
+    expect(getLinks()).toEqual(['Secretaria Acadêmica', 'Dashboard', 'Relatórios', 'Histórico']);
 
-    auth.setRole('professor');
+    seedAuthViaLogin(auth, httpMock, 'professor');
     fixture.detectChanges();
-    expect(getLinks()).toEqual(['Grade Horaria']);
+    expect(getLinks()).toEqual(['Grade Horária']);
 
-    auth.setRole('aluno');
+    seedAuthViaLogin(auth, httpMock, 'aluno');
     fixture.detectChanges();
-    expect(getLinks()).toEqual(['Grade Horaria']);
+    expect(getLinks()).toEqual(['Grade Horária']);
   });
+
   it('deve exibir e limpar banner de notificacao de acesso restrito no shell', () => {
-    auth.setRole('secretaria');
+    seedAuthViaLogin(auth, httpMock, 'secretaria');
     auth.notifyAccessDenied('Acesso restrito ao perfil');
     const fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();

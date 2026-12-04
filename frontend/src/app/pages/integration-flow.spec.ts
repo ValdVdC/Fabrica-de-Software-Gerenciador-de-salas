@@ -16,6 +16,7 @@ import { GradeHorariaComponent } from './grade-horaria/grade-horaria.component';
 import { AuthService, UserRole } from '../services/auth.service';
 import { HorarioMeu } from '../services/horario.service';
 import { SugestaoRemanejamento } from '../services/ia.service';
+import { createMockJwt, seedAuthViaLogin } from '../testing/auth-test-helper';
 
 // prettier-ignore
 describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coerencia de Metricas', () => {
@@ -60,7 +61,7 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
     loginComp.onSubmit();
 
     httpMock.expectOne('/api/v1/auth/login').flush({
-      access_token: 'jwt_coord_token', token_type: 'bearer',
+      access_token: createMockJwt({ perfil: 'coordenador', sub: '2', campus_id: 1 }), token_type: 'bearer',
       usuario: { id: 2, nome: 'Coordenador Campus 1', email: 'coord@sigaas.edu', perfil: 'coordenador', campus_id: 1 },
     });
     expect(auth.isAuthenticated()).toBeTrue();
@@ -158,15 +159,15 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
   it('deve validar navegacao isolada, bloqueio de rotas, redirecionamento e banner de acesso restrito para os 5 perfis', async () => {
     const shellFixture = TestBed.createComponent(ShellComponent);
     const matrizPerfis: Array<{ role: UserRole; permitidas: string[]; bloqueadas: string[]; home: string }> = [
-      { role: 'admin', permitidas: ['/admin', '/dashboard', '/relatorios', '/historico'], bloqueadas: ['/professor', '/aluno'], home: '/admin' },
-      { role: 'coordenador', permitidas: ['/admin', '/dashboard', '/relatorios', '/historico'], bloqueadas: ['/secretaria', '/professor', '/aluno'], home: '/admin' },
-      { role: 'secretaria', permitidas: ['/secretaria', '/dashboard', '/relatorios'], bloqueadas: ['/admin', '/historico', '/professor', '/aluno'], home: '/secretaria' },
+      { role: 'admin', permitidas: ['/admin', '/secretaria', '/dashboard', '/relatorios', '/historico'], bloqueadas: ['/professor', '/aluno'], home: '/admin' },
+      { role: 'coordenador', permitidas: ['/admin', '/secretaria', '/dashboard', '/relatorios', '/historico'], bloqueadas: ['/professor', '/aluno'], home: '/admin' },
+      { role: 'secretaria', permitidas: ['/secretaria', '/dashboard', '/relatorios', '/historico'], bloqueadas: ['/admin', '/professor', '/aluno'], home: '/secretaria' },
       { role: 'professor', permitidas: ['/professor'], bloqueadas: ['/admin', '/secretaria', '/dashboard', '/relatorios', '/historico', '/aluno'], home: '/professor' },
       { role: 'aluno', permitidas: ['/aluno'], bloqueadas: ['/admin', '/secretaria', '/dashboard', '/relatorios', '/historico', '/professor'], home: '/aluno' },
     ];
 
     for (const c of matrizPerfis) {
-      auth.setRole(c.role);
+      seedAuthViaLogin(auth, httpMock, c.role);
       for (const rotaOk of c.permitidas) {
         auth.clearAccessDenied();
         await router.navigateByUrl(rotaOk);
@@ -188,7 +189,7 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
   it('deve validar estados vazios (empty states) e feedback visual de loading/erro em todas as abas do sistema', () => {
     auth.login({ email: 'admin@sigaas.edu', senha: '123' }).subscribe();
     httpMock.expectOne('/api/v1/auth/login').flush({
-      access_token: 'tok', token_type: 'bearer',
+      access_token: createMockJwt({ perfil: 'admin', sub: '1', campus_id: 1 }), token_type: 'bearer',
       usuario: { id: 1, nome: 'Admin', email: 'admin@sigaas.edu', perfil: 'admin', campus_id: 1 },
     });
 

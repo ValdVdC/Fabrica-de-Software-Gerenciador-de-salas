@@ -10,5 +10,23 @@ export const authGuard: CanActivateFn = () => {
     return true;
   }
 
+  if (authService.getToken()) {
+    authService.logout();
+  }
   return router.createUrlTree(['/login']);
+};
+
+export const guestGuard: CanActivateFn = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  if (authService.isAuthenticated()) {
+    const home = authService.getHomeRoute();
+    return home !== '/login' ? router.createUrlTree([home]) : true;
+  }
+
+  if (authService.getToken()) {
+    authService.logout();
+  }
+  return true;
 };
