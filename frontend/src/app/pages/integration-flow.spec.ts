@@ -150,7 +150,9 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
     const alunoFixture = TestBed.createComponent(AlunoComponent);
     alunoFixture.detectChanges();
     httpMock.expectOne('/api/v1/horarios/meus').flush([aulaRemanejada]);
-    httpMock.expectOne('/api/v1/matriculas').flush([{ id: 1, aluno_id: 10, turma_id: 5, data_matricula: '2026-09-01', status: 'ativa' }]);
+    httpMock.match((r) => r.url === '/api/v1/disciplinas').forEach((r) => r.flush([]));
+    httpMock.match((r) => r.url === '/api/v1/turmas').forEach((r) => r.flush([]));
+    httpMock.match((r) => r.url === '/api/v1/matriculas').forEach((r) => r.flush([{ id: 1, aluno_id: 10, turma_id: 5, data_matricula: '2026-09-01', status: 'ativa' }]));
     alunoFixture.detectChanges();
     expect(alunoFixture.nativeElement.textContent).toContain('B - 202');
     expect(alunoFixture.nativeElement.textContent).not.toContain('A - 101');
@@ -260,20 +262,22 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
     // Relatorios (ocupacao e remanejamentos) e Historico
     const relFixture = TestBed.createComponent(RelatoriosComponent);
     relFixture.detectChanges();
-    expect(relFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Carregando relatorio de ocupacao');
+    httpMock.match((r) => r.url === '/api/v1/campi').forEach((r) => r.flush([]));
     httpMock.expectOne((r) => r.url === '/api/v1/relatorios/ocupacao-salas').flush([]);
     relFixture.detectChanges();
-    expect(relFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Nenhum registro encontrado');
+    expect(relFixture.nativeElement.querySelector('.sigaas-empty-desc')?.textContent).toContain('Nenhum registro encontrado');
 
     relFixture.componentInstance.selecionarAba('remanejamentos');
     httpMock.expectOne((r) => r.url === '/api/v1/relatorios/remanejamentos').flush([]);
     relFixture.detectChanges();
-    expect(relFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Nenhum remanejamento encontrado');
+    expect(relFixture.nativeElement.querySelector('.sigaas-empty-desc')?.textContent).toContain('Nenhum remanejamento encontrado');
 
     const histFixture = TestBed.createComponent(HistoricoComponent);
     histFixture.detectChanges();
+    httpMock.match((r) => r.url === '/api/v1/campi').forEach((r) => r.flush([]));
+    httpMock.expectOne((r) => r.url === '/api/v1/usuarios').flush([]);
     httpMock.expectOne((r) => r.url === '/api/v1/logs').flush([]);
     histFixture.detectChanges();
-    expect(histFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Nenhum evento registrado');
+    expect(histFixture.nativeElement.querySelector('.sigaas-empty-desc')?.textContent).toContain('Nenhum evento registrado');
   });
 });

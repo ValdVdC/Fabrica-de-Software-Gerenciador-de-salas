@@ -4,6 +4,8 @@ import { of } from 'rxjs';
 import { HistoricoComponent } from './historico.component';
 import { LogService, LogRead } from '../../services/log.service';
 import { AuthService } from '../../services/auth.service';
+import { AdminService } from '../../services/admin.service';
+import { CampusService } from '../../services/campus.service';
 
 describe('HistoricoComponent', () => {
   let component: HistoricoComponent;
@@ -60,6 +62,29 @@ describe('HistoricoComponent', () => {
       providers: [
         { provide: LogService, useValue: mockLogService },
         { provide: AuthService, useValue: mockAuthService },
+        {
+          provide: AdminService,
+          useValue: {
+            usuarios: signal([
+              {
+                id: 3,
+                nome: 'Prof Maria',
+                email: 'm@sigaas.edu',
+                perfil: 'professor',
+                campus_id: 1,
+                ativo: true,
+              },
+            ]).asReadonly(),
+            listarUsuarios: jasmine.createSpy('listarUsuarios').and.returnValue(of([])),
+          },
+        },
+        {
+          provide: CampusService,
+          useValue: {
+            campi: signal([]).asReadonly(),
+            listarCampi: jasmine.createSpy('listarCampi').and.returnValue(of([])),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -124,5 +149,18 @@ describe('HistoricoComponent', () => {
 
     component.paginaAnterior();
     expect(component.skip()).toBe(0);
+  });
+
+  it('deve resolver nome do usuario responsavel e aplicar paginacao limit+1 sem off-by-one', () => {
+    expect(fixture.nativeElement.textContent).toContain('Prof Maria');
+    const base = logsSig()[0];
+    logsSig.set(Array.from({ length: 50 }, (_, i) => ({ ...base, id: i + 1 })));
+    fixture.detectChanges();
+    expect(component.temProximaPagina()).toBeFalse();
+
+    logsSig.set(Array.from({ length: 51 }, (_, i) => ({ ...base, id: i + 1 })));
+    fixture.detectChanges();
+    expect(component.temProximaPagina()).toBeTrue();
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(50);
   });
 });

@@ -108,7 +108,7 @@ describe('GradeHorariaComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.loading-box')?.textContent).toContain(
-      'Carregando grade horaria...',
+      'Carregando grade horária…',
     );
   });
 
@@ -119,7 +119,9 @@ describe('GradeHorariaComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.empty-box')?.textContent).toContain('Nenhum horario alocado');
+    expect(compiled.querySelector('.sigaas-empty-state')?.textContent).toContain(
+      'Nenhum horário alocado',
+    );
   });
 
   it('deve exibir banner de erro e disparar retry ao clicar em tentar novamente', () => {
@@ -135,20 +137,28 @@ describe('GradeHorariaComponent', () => {
     expect(mockHorarioService.carregarMeusHorarios).toHaveBeenCalledTimes(2);
   });
 
-  it('deve renderizar a grade semanal com colunas e cards de aula', () => {
+  it('deve renderizar a matriz M1-N4 e abrir drawer read-only ao clicar na aula', () => {
     mockHorariosSignal.set(mockAulas);
     mockTotalAulasSignal.set(2);
     mockDisciplinasDistintasSignal.set(['AED1', 'MAT1']);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const colunas = compiled.querySelectorAll('.dia-coluna');
-    expect(colunas.length).toBe(6);
+    const colunas = compiled.querySelectorAll('thead th');
+    expect(colunas.length).toBe(7);
 
     expect(compiled.textContent).toContain('AED1');
     expect(compiled.textContent).toContain('Bloco 1 - 101');
-    expect(compiled.textContent).toContain('08:00 - 10:00');
     expect(compiled.textContent).toContain('Docente: Prof Alan Turing');
+
+    const card = compiled.querySelector('.aula-card') as HTMLButtonElement;
+    card.click();
+    fixture.detectChanges();
+
+    const drawer = compiled.querySelector('.sigaas-drawer-panel');
+    expect(drawer).toBeTruthy();
+    expect(drawer?.textContent).toContain('08:00 - 10:00');
+    expect(drawer?.textContent).toContain('Prof Alan Turing');
   });
 
   it('deve renderizar detalhes de turma quando o perfil for professor', () => {
@@ -159,7 +169,7 @@ describe('GradeHorariaComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Docente');
-    expect(compiled.textContent).toContain('Periodo: 2026.1 (matutino)');
+    expect(compiled.textContent).toContain('Período: 2026.1 (matutino)');
   });
 
   it('nao deve renderizar a grade semanal quando houver erro e totalAulas for zero', () => {
@@ -169,8 +179,8 @@ describe('GradeHorariaComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.alert-error')).toBeTruthy();
-    expect(compiled.querySelector('.timetable-grid')).toBeNull();
-    expect(compiled.querySelector('.empty-box')).toBeNull();
+    expect(compiled.querySelector('.grade-matrix')).toBeNull();
+    expect(compiled.querySelector('.sigaas-empty-state')).toBeNull();
   });
 
   it('deve desabilitar botao de retry quando isLoading for true', () => {
@@ -180,7 +190,7 @@ describe('GradeHorariaComponent', () => {
 
     const btnRetry = fixture.nativeElement.querySelector('.btn-retry') as HTMLButtonElement;
     expect(btnRetry.disabled).toBeTrue();
-    expect(btnRetry.textContent).toContain('Carregando...');
+    expect(btnRetry.textContent).toContain('Carregando…');
   });
 
   it('deve exibir fallback Docente a definir quando professor_nome for nulo', () => {
@@ -199,8 +209,8 @@ describe('GradeHorariaComponent', () => {
     mockTotalAulasSignal.set(1);
     fixture.detectChanges();
 
-    const colunas = fixture.nativeElement.querySelectorAll('.dia-coluna');
-    expect(colunas.length).toBe(7);
+    const colunas = fixture.nativeElement.querySelectorAll('thead th');
+    expect(colunas.length).toBe(8);
     expect(fixture.nativeElement.textContent).toContain('Domingo');
   });
 
@@ -208,9 +218,9 @@ describe('GradeHorariaComponent', () => {
     expect(component.formatarIntervalo('8:00', '10:00')).toBe('08:00 - 10:00');
     expect(component.formatarIntervalo('08:00:00', '10:00:00')).toBe('08:00 - 10:00');
     expect(component.formatarIntervalo('08:00', null)).toBe('A partir de 08:00');
-    expect(component.formatarIntervalo(null, '10:00')).toBe('Ate 10:00');
-    expect(component.formatarIntervalo(null, null)).toBe('Horario a definir');
-    expect(component.formatarHorario('08:00:00')).toBe('08:00');
+    expect(component.formatarIntervalo(null, '10:00')).toBe('Até 10:00');
+    expect(component.formatarIntervalo(null, null)).toBe('Horário a definir');
+    expect(component.formatarHora('08:00:00')).toBe('08:00');
   });
 
   it('deve acionar recarregar ao clicar no botao do cabecalho', () => {
