@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "frontend-init": {
+    "sigaas-frontend": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -61,10 +61,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "frontend-init:build:production"
+              "buildTarget": "sigaas-frontend:build:production"
             },
             "development": {
-              "buildTarget": "frontend-init:build:development"
+              "buildTarget": "sigaas-frontend:build:development"
             }
           },
           "defaultConfiguration": "development"

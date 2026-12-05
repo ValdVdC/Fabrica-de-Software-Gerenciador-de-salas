@@ -85,10 +85,9 @@ export class LoginComponent {
     this.errorMessage.set(null);
 
     this.auth.login({ email, senha }).subscribe({
-      next: (res) => {
+      next: () => {
         this.isLoading.set(false);
-        const target = res.usuario.perfil === 'coordenador' ? 'admin' : res.usuario.perfil;
-        this.router.navigate([`/${target}`]);
+        this.router.navigate([this.auth.getHomeRoute()]);
       },
       error: (err) => {
         this.isLoading.set(false);

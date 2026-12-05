@@ -1,193 +1,112 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  LucideAngularModule,
+  Building2,
+  ClipboardList,
+  Calendar,
+  ChartColumn,
+  FileText,
+  Clock,
+  LogOut,
+} from 'lucide-angular';
 import { AuthService, UserRole } from '../../services/auth.service';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule],
   template: `
     <div class="shell-layout">
       <header class="shell-header">
         <div class="header-brand">
           <span class="brand-title">SIGAAS</span>
-          <span class="brand-sub">Gestao Academica</span>
+          <span class="brand-sub">Gestão Acadêmica</span>
         </div>
 
-        <nav class="header-nav" aria-label="Navegacao Principal">
-          @if (
-            authService.currentRole() === 'admin' || authService.currentRole() === 'coordenador'
-          ) {
+        <nav class="header-nav" aria-label="Navegação Principal">
+          @if (authService.canManageCampus()) {
             <a routerLink="/admin" routerLinkActive="active" class="nav-link">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+              <lucide-angular
+                [img]="icons.admin"
+                [size]="16"
+                [strokeWidth]="2"
                 aria-hidden="true"
-              >
-                <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
-                <path d="M9 22v-4h6v4"></path>
-                <path d="M8 6h.01"></path>
-                <path d="M16 6h.01"></path>
-                <path d="M8 10h.01"></path>
-                <path d="M16 10h.01"></path>
-              </svg>
-              Administracao
-            </a>
-          } @else if (authService.currentRole() === 'secretaria') {
-            <a routerLink="/secretaria" routerLinkActive="active" class="nav-link">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path
-                  d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
-                ></path>
-                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
-              </svg>
-              Secretaria Academica
-            </a>
-          } @else if (authService.currentRole() === 'professor') {
-            <a routerLink="/professor" routerLinkActive="active" class="nav-link">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-              </svg>
-              Grade Horaria
-            </a>
-          } @else if (authService.currentRole() === 'aluno') {
-            <a routerLink="/aluno" routerLinkActive="active" class="nav-link">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-              </svg>
-              Grade Horaria
+              />
+              Administração
             </a>
           }
-          @if (
-            authService.currentRole() === 'admin' ||
-            authService.currentRole() === 'coordenador' ||
-            authService.currentRole() === 'secretaria'
-          ) {
-            <a routerLink="/dashboard" routerLinkActive="active" class="nav-link">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+          @if (authService.canAccessSecretaria()) {
+            <a routerLink="/secretaria" routerLinkActive="active" class="nav-link">
+              <lucide-angular
+                [img]="icons.secretaria"
+                [size]="16"
+                [strokeWidth]="2"
                 aria-hidden="true"
-              >
-                <line x1="18" y1="20" x2="18" y2="10"></line>
-                <line x1="12" y1="20" x2="12" y2="4"></line>
-                <line x1="6" y1="20" x2="6" y2="14"></line>
-              </svg>
+              />
+              Secretaria Acadêmica
+            </a>
+          }
+          @if (authService.hasRole('professor')) {
+            <a routerLink="/professor" routerLinkActive="active" class="nav-link">
+              <lucide-angular
+                [img]="icons.calendar"
+                [size]="16"
+                [strokeWidth]="2"
+                aria-hidden="true"
+              />
+              Grade Horária
+            </a>
+          } @else if (authService.hasRole('aluno')) {
+            <a routerLink="/aluno" routerLinkActive="active" class="nav-link">
+              <lucide-angular
+                [img]="icons.calendar"
+                [size]="16"
+                [strokeWidth]="2"
+                aria-hidden="true"
+              />
+              Grade Horária
+            </a>
+          }
+          @if (authService.canAccessSecretaria()) {
+            <a routerLink="/dashboard" routerLinkActive="active" class="nav-link">
+              <lucide-angular
+                [img]="icons.dashboard"
+                [size]="16"
+                [strokeWidth]="2"
+                aria-hidden="true"
+              />
               Dashboard
             </a>
             <a routerLink="/relatorios" routerLinkActive="active" class="nav-link">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+              <lucide-angular
+                [img]="icons.relatorios"
+                [size]="16"
+                [strokeWidth]="2"
                 aria-hidden="true"
-              >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-              </svg>
-              Relatorios
+              />
+              Relatórios
             </a>
-          }
-          @if (
-            authService.currentRole() === 'admin' || authService.currentRole() === 'coordenador'
-          ) {
             <a routerLink="/historico" routerLinkActive="active" class="nav-link">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+              <lucide-angular
+                [img]="icons.historico"
+                [size]="16"
+                [strokeWidth]="2"
                 aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-              </svg>
-              Historico
+              />
+              Histórico
             </a>
           }
         </nav>
 
         <div class="header-user">
-          <span class="user-name">{{ authService.currentUser()?.nome || 'Usuario' }}</span>
+          <span class="user-name">{{ authService.currentUser()?.nome || 'Usuário' }}</span>
           <span class="role-badge">{{ formatarPerfil(authService.currentRole()) }}</span>
           @if (authService.currentUser()?.campus_id; as campusId) {
-            <span class="campus-badge">Campus #{{ campusId }}</span>
+            <span class="campus-badge tabular-nums">Campus #{{ campusId }}</span>
           }
           <button type="button" class="btn-logout" (click)="sair()">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
+            <lucide-angular [img]="icons.logout" [size]="16" [strokeWidth]="2" aria-hidden="true" />
             Sair
           </button>
         </div>
@@ -195,17 +114,16 @@ import { AuthService, UserRole } from '../../services/auth.service';
       <main class="shell-content">
         @if (authService.accessDeniedMessage(); as avisoRestrito) {
           <div
-            class="alert alert-error"
+            class="alert alert-error access-denied-banner"
             role="alert"
+            aria-live="polite"
             data-testid="access-denied-banner"
-            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;"
           >
             <span>{{ avisoRestrito }}</span>
             <button
               type="button"
-              class="btn-secondary"
+              class="btn-secondary btn-banner-close"
               (click)="authService.clearAccessDenied()"
-              style="padding: 0.2rem 0.6rem; font-size: 0.75rem;"
             >
               Fechar
             </button>
@@ -214,7 +132,7 @@ import { AuthService, UserRole } from '../../services/auth.service';
         <router-outlet />
       </main>
       <footer class="shell-footer">
-        <span class="footer-brand">SIGAAS — Sistema Integrado de Gestao Academica</span
+        <span class="footer-brand">SIGAAS — Sistema Integrado de Gestão Acadêmica</span
         ><span class="version-tag tabular-nums" data-testid="app-version">{{ appVersion }}</span>
       </footer>
     </div>
@@ -224,6 +142,15 @@ export class ShellComponent {
   readonly appVersion = 'v1.0.0-rc.1';
   readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  readonly icons = {
+    admin: Building2,
+    secretaria: ClipboardList,
+    calendar: Calendar,
+    dashboard: ChartColumn,
+    relatorios: FileText,
+    historico: Clock,
+    logout: LogOut,
+  };
 
   formatarPerfil(perfil: UserRole | null): string {
     switch (perfil) {
