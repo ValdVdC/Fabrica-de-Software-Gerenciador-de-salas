@@ -90,18 +90,20 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
 
     adminComp.selecionarAba('alocacao');
     adminFixture.detectChanges();
-    expect(adminFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Nenhuma execucao de alocacao');
+    expect(adminFixture.nativeElement.querySelector('.sigaas-empty-title')?.textContent).toContain('Nenhuma execução registrada');
 
-    adminComp.formSalvarNoBanco = false;
-    adminComp.executarAlocacao();
+    adminFixture.nativeElement.querySelector('[data-testid="btn-executar-alocacao"]').click();
     adminFixture.detectChanges();
-    expect(adminFixture.nativeElement.querySelector('.loading-state')?.textContent).toContain('Processando alocacao inteligente');
+    adminFixture.nativeElement.querySelector('[data-testid="confirm-dialog-submit"]')?.click();
+    adminFixture.detectChanges();
+    expect(adminFixture.nativeElement.querySelector('.loading-state')?.textContent).toContain('Processando alocação inteligente');
 
     httpMock.expectOne('/api/v1/alocacao/otimizar').flush({
       sucesso: true, mensagem: 'Alocacao OpenMP concluida.',
       metricas: { tempo_sequencial_ms: 14.5, tempo_paralelo_ms: 4.2, speedup: 3.45, eficiencia_pct: 86.3, fracao_amdahl: 0.9467, threads: 4, total_turmas: 12, alocadas: 12, conflitos: 0 },
       alocacoes: [{ turma_id: 5, disciplina_codigo: 'CC101', disciplina_nome: 'Algoritmos I', sala_id: 101, sala_bloco: 'A', sala_numero: '101', dia_semana: 0, hora_inicio: '08:00', hora_fim: '10:00', score_desperdicio: 30 }],
     });
+    httpMock.expectOne((r) => r.url === '/api/v1/salas').flush([]);
     adminFixture.detectChanges();
 
     const alocText = adminFixture.nativeElement.textContent as string;
@@ -109,6 +111,8 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
 
     // 4. Notificacao de Remanejamento IA e Coerencia Cruzada na aba Resumo
     adminComp.selecionarAba('remanejamento');
+    adminFixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/v1/sugestoes').flush([sugestaoIA]);
     adminFixture.detectChanges();
     const remText = adminFixture.nativeElement.textContent as string;
     for (const token of ['45%', '+30 vagas', 'A - Sala 101', 'B - Sala 202', 'pendente']) expect(remText).toContain(token);
@@ -118,10 +122,18 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
     const resumoText = adminFixture.nativeElement.textContent as string;
     for (const token of ['3.45x', '12/12 turmas alocadas', 'Risco medio: 45%', '+30']) expect(resumoText).toContain(token);
 
-    // 5. Aprovacao Humana pela Coordenacao (Human-in-the-Loop) e atualizacao de badges sem cache stale
+    // 5. Aprovacao pela Coordenacao e atualizacao de badges sem cache stale
     adminComp.selecionarAba('remanejamento');
-    adminComp.justificativas[50] = 'Homologado pela coordenacao';
-    adminComp.aprovarSugestao(sugestaoIA);
+    adminFixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/v1/sugestoes').flush([sugestaoIA]);
+    adminFixture.detectChanges();
+    const textareaEl = adminFixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    textareaEl.value = 'Homologado pela coordenacao';
+    textareaEl.dispatchEvent(new Event('input'));
+    adminFixture.detectChanges();
+    adminFixture.nativeElement.querySelector('[data-testid="btn-aprovar-sugestao"]').click();
+    adminFixture.detectChanges();
+    adminFixture.nativeElement.querySelector('[data-testid="confirm-dialog-submit"]')?.click();
 
     const reqPatch = httpMock.expectOne('/api/v1/sugestoes/50');
     expect(reqPatch.request.body).toEqual({ status: 'aprovado', justificativa: 'Homologado pela coordenacao' });
@@ -213,16 +225,19 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
 
     adminComp.selecionarAba('alocacao');
     adminFixture.detectChanges();
-    expect(adminFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Nenhuma execucao de alocacao');
-    adminComp.executarAlocacao();
+    expect(adminFixture.nativeElement.querySelector('.sigaas-empty-title')?.textContent).toContain('Nenhuma execução registrada');
+    adminFixture.nativeElement.querySelector('[data-testid="btn-executar-alocacao"]').click();
+    adminFixture.detectChanges();
+    adminFixture.nativeElement.querySelector('[data-testid="confirm-dialog-submit"]')?.click();
     httpMock.expectOne('/api/v1/alocacao/otimizar').flush({ detail: 'Falha no motor OpenMP' }, { status: 500, statusText: 'Error' });
     adminFixture.detectChanges();
     expect(adminFixture.nativeElement.querySelector('.alert-error')?.textContent).toContain('Falha no motor OpenMP');
 
     adminComp.selecionarAba('remanejamento');
+    adminFixture.detectChanges();
     httpMock.expectOne((r) => r.url === '/api/v1/sugestoes').flush([]);
     adminFixture.detectChanges();
-    expect(adminFixture.nativeElement.querySelector('.empty-title')?.textContent).toContain('Nenhuma sugestao de remanejamento');
+    expect(adminFixture.nativeElement.querySelector('.sigaas-empty-title')?.textContent).toContain('Nenhuma sugestão encontrada');
 
     // Secretaria (cursos, disciplinas, turmas, matriculas)
     const secFixture = TestBed.createComponent(SecretariaComponent);

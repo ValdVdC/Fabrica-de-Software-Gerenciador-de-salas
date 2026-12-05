@@ -69,9 +69,11 @@ describe('IaService', () => {
     expect(service.isLoading()).toBeFalse();
   });
 
-  it('deve filtrar sugestoes por status e campusId via query param', () => {
-    service.obterSugestoes('pendente', 2).subscribe((res) => expect(res.length).toBe(1));
-    const req = httpMock.expectOne('/api/v1/sugestoes?status=pendente&campus_id=2');
+  it('deve filtrar sugestoes por status, campusId, skip e limit via query param', () => {
+    service.obterSugestoes('pendente', 2, 20, 21).subscribe((res) => expect(res.length).toBe(1));
+    const req = httpMock.expectOne(
+      '/api/v1/sugestoes?status=pendente&campus_id=2&skip=20&limit=21',
+    );
     expect(req.request.method).toBe('GET');
     req.flush([mockSugestao]);
     expect(service.sugestoes().length).toBe(1);

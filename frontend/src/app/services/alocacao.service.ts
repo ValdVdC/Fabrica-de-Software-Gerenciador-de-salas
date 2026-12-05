@@ -46,7 +46,7 @@ export interface AlocacaoOtimizarResponse {
 }
 
 export interface AlocacaoBenchmarkRequest {
-  cenario: string;
+  cenario: 'pequeno' | 'medio' | 'stress';
   threads: number;
 }
 
