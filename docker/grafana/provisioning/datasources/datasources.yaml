@@ -1,0 +1,31 @@
+apiVersion: 1
+
+datasources:
+  - name: Zabbix
+    type: alexanderzobnin-zabbix-datasource
+    uid: sigaas-zabbix
+    access: proxy
+    url: http://zabbix-web:8080/api_jsonrpc.php
+    isDefault: false
+    editable: true
+    jsonData:
+      username: ${ZABBIX_API_USER}
+      dbConnectionEnable: false
+    secureJsonData:
+      password: ${ZABBIX_API_PASSWORD}
+
+  - name: SIGAAS PostgreSQL
+    type: postgres
+    uid: sigaas-postgres
+    access: proxy
+    url: db:5432
+    user: ${POSTGRES_RO_USER}
+    isDefault: true
+    editable: false
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    secureJsonData:
+      password: ${POSTGRES_RO_PASSWORD}

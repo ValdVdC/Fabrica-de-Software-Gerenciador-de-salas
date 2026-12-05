@@ -1,0 +1,138 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "sigaas-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "sigaas-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT c.nome AS campus, COUNT(DISTINCT s.id) AS total_salas, COUNT(DISTINCT h.sala_id) AS salas_ocupadas FROM campus c LEFT JOIN sala s ON s.campus_id = c.id AND s.ativo = true LEFT JOIN horario h ON h.sala_id = s.id WHERE c.ativo = true GROUP BY c.nome ORDER BY c.nome;",
+          "refId": "A"
+        }
+      ],
+      "title": "Ocupacao de Salas por Campus",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "sigaas-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "sigaas-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT status, COUNT(*) AS total FROM sugestao_remanejamento GROUP BY status ORDER BY total DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Distribuicao de Sugestoes de Remanejamento (IA)",
+      "type": "piechart"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "sigaas-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 3,
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "sigaas-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT data_prevista AS time, ROUND((AVG(prob_ausencia) * 100)::numeric, 2) AS prob_media_ausencia FROM previsao_falta GROUP BY data_prevista ORDER BY data_prevista;",
+          "refId": "A"
+        }
+      ],
+      "title": "Probabilidade Media de Ausencia Prevista (%)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "sigaas-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 4,
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "sigaas-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT tipo_evento, COUNT(*) AS total FROM log_alocacao GROUP BY tipo_evento ORDER BY total DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Auditoria de Alocacoes por Tipo de Evento",
+      "type": "barchart"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": ["sigaas", "postgres", "ia"],
+  "time": { "from": "now-7d", "to": "now" },
+  "timezone": "browser",
+  "title": "SIGAAS - Metricas Academicas e IA Preditiva",
+  "uid": "sigaas-app-ia-metrics",
+  "version": 1
+}
