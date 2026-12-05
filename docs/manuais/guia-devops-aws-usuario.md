@@ -44,7 +44,7 @@ Na sua máquina local (fora do repositório), gere uma chave dedicada exclusiva 
 ssh-keygen -t ed25519 -C "sigaas-github-actions-deploy" -f ~/.ssh/sigaas_aws_deploy
 ```
 
-- **Chave privada (`~/.ssh/sigaas_aws_deploy`):** será cadastrada no Secret `AWS_SSH_KEY` do GitHub (nunca comite este arquivo no Git).
+- **Chave privada (`~/.ssh/sigaas_aws_deploy`):** será cadastrada no Secret `AWS_SSH_PRIVATE_KEY` do GitHub (nunca comite este arquivo no Git).
 - **Chave pública (`~/.ssh/sigaas_aws_deploy.pub`):** será adicionada ao arquivo `~/.ssh/authorized_keys` do usuário na instância EC2.
 
 ---
@@ -209,13 +209,16 @@ Cadastre os secrets dentro de cada respectivo **Environment** (`staging` e `prod
 
 | Nome do Secret | Environment | Valor Esperado | Observação de Segurança |
 | :--- | :--- | :--- | :--- |
-| `AWS_HOST` | `staging` e `production` | `<ELASTIC_IP_AWS>` (ou IP da EC2 de cada ambiente) | Endereço público ou DNS da instância EC2. |
-| `AWS_USER` | `staging` e `production` | `ubuntu` | Usuário SSH configurado na EC2. |
-| `AWS_PORT` | `staging` e `production` | `22` | Porta SSH configurada no Security Group. |
-| `AWS_SSH_KEY` | `staging` e `production` | Conteúdo integral de `~/.ssh/sigaas_aws_deploy` (incluindo `-----BEGIN OPENSSH PRIVATE KEY-----` e `-----END OPENSSH PRIVATE KEY-----`) | Nunca use chave com passphrase interativa no CI. |
-| `DEPLOY_PATH` | `staging` / `production` | `/opt/sigaas/staging` (no `staging`) e `/opt/sigaas/prod` (no `production`) | Diretório onde o repositório foi clonado na EC2. |
-| `ENV_FILE_STAGING` | `staging` | Conteúdo completo do arquivo `.env.staging` (Seção 4) | Gravado na EC2 com `chmod 600 .env` durante o deploy. |
-| `ENV_FILE_PROD` | `production` | Conteúdo completo do arquivo `.env.prod` (Seção 4) | Gravado na EC2 com `chmod 600 .env` durante o deploy. |
+| `AWS_STAGING_HOST` | `staging` | `<ELASTIC_IP_AWS>` (ou DNS da EC2 de Staging) | Endereço público ou DNS da instância EC2 de Staging. |
+| `AWS_STAGING_USER` | `staging` | `ubuntu` | Usuário SSH configurado na EC2 de Staging. |
+| `AWS_STAGING_PORT` | `staging` | `22` | Porta SSH configurada no Security Group (padrão `22`). |
+| `AWS_PROD_HOST` | `production` | `<ELASTIC_IP_AWS>` (ou DNS da EC2 de Produção) | Endereço público ou DNS da instância EC2 de Produção. |
+| `AWS_PROD_USER` | `production` | `ubuntu` | Usuário SSH configurado na EC2 de Produção. |
+| `AWS_PROD_PORT` | `production` | `22` | Porta SSH configurada no Security Group (padrão `22`). |
+| `AWS_SSH_PRIVATE_KEY` | `staging` e `production` | Conteúdo integral de `~/.ssh/sigaas_aws_deploy` (incluindo `-----BEGIN OPENSSH PRIVATE KEY-----` e `-----END OPENSSH PRIVATE KEY-----`) | Nunca use chave com passphrase interativa no CI. |
+| `DEPLOY_PATH` | `staging` / `production` | `/opt/sigaas/staging` (no `staging`) e `/opt/sigaas/prod` (no `production`) | Opcional; se omitido, os workflows assumem `/opt/sigaas/staging` e `/opt/sigaas/prod`. |
+| `ENV_FILE_STAGING` | `staging` | Conteúdo completo do arquivo `.env.staging` (Seção 4) | Opcional; se definido, é gravado na EC2 com `chmod 600 .env` durante o deploy. |
+| `ENV_FILE_PROD` | `production` | Conteúdo completo do arquivo `.env.prod` (Seção 4) | Opcional; se definido, é gravado na EC2 com `chmod 600 .env` durante o deploy. |
 
 > [!CAUTION]
 > O conteúdo de `ENV_FILE_STAGING` e `ENV_FILE_PROD` já transporta com segurança as credenciais internas (`POSTGRES_PASSWORD`, `POSTGRES_RO_PASSWORD`, `SECRET_KEY`, `ZABBIX_DB_PASSWORD`, `ZABBIX_API_PASSWORD` e `GRAFANA_ADMIN_PASSWORD`) sem jamais comitar nenhum arquivo `.env` no Git.
@@ -259,7 +262,7 @@ RUN_MIGRATIONS_ON_STARTUP=true
 UVICORN_WORKERS=1
 OMP_NUM_THREADS=2
 MOTOR_ALOCACAO_LIB_PATH=/opt/sigaas/motor_alocacao.so
-STAGING_HTTP_PORT=8080
+STAGING_PORT=8080
 ```
 
 ### 4.3 Modelo `.env.prod` (`/opt/sigaas/prod/.env` e Secret `ENV_FILE_PROD`)

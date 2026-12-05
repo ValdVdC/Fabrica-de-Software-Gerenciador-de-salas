@@ -6,6 +6,8 @@ e heuristica de recomendacao de salas menores livres.
 
 import logging
 import math
+import os
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -31,7 +33,23 @@ from app.models.sala import Sala
 from app.schemas.ia import SugestaoRemanejamentoRead
 
 logger = logging.getLogger(__name__)
-ARTEFATO_DIR = Path(__file__).resolve().parent.parent / "ml"
+
+
+def _resolver_artefato_dir() -> Path:
+    env_dir = os.environ.get("ML_ARTEFATO_DIR")
+    candidato = Path(env_dir) if env_dir else Path(__file__).resolve().parent.parent / "ml"
+    try:
+        candidato.mkdir(parents=True, exist_ok=True)
+        if os.access(candidato, os.W_OK):
+            return candidato
+    except OSError:
+        pass
+    fallback = Path(tempfile.gettempdir()) / "sigaas_ml"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
+
+
+ARTEFATO_DIR = _resolver_artefato_dir()
 MODELO_ARTEFATO_PATH = ARTEFATO_DIR / "modelo_absenteismo.joblib"
 VERSAO_MODELO = "v1.0-histgb"
 
