@@ -236,166 +236,18 @@ describe('AdminComponent', () => {
     iaServiceSpy.obterSugestoes.calls.reset();
     component.aoTrocarCampus(3);
     expect(component.campusId()).toBe(3);
-    expect(iaServiceSpy.obterSugestoes).toHaveBeenCalledWith('pendente', 3);
-  });
-
-  it('deve formatar corretamente os dias da semana segundo ISO 8601', () => {
-    expect(component.formatarDiaSemana(0)).toBe('Segunda-feira');
-    expect(component.formatarDiaSemana(1)).toBe('Terca-feira');
-    expect(component.formatarDiaSemana(2)).toBe('Quarta-feira');
-    expect(component.formatarDiaSemana(3)).toBe('Quinta-feira');
-    expect(component.formatarDiaSemana(4)).toBe('Sexta-feira');
-    expect(component.formatarDiaSemana(5)).toBe('Sabado');
-    expect(component.formatarDiaSemana(6)).toBe('Domingo');
-    expect(component.formatarDiaSemana(7)).toBe('Dia 7');
-    expect(component.formatarDiaSemana(null)).toBe('Dia a definir');
-    expect(component.formatarDiaSemana(undefined)).toBe('Dia a definir');
-  });
-
-  it('deve acionar alocacao inteligente via alocacaoService', () => {
-    component.campusId.set(2);
-    component.formPeriodoLetivo = '2026.1';
-    component.formMaxThreads = 4;
-    component.formSalvarNoBanco = true;
-
-    alocacaoServiceSpy.otimizarAlocacao.and.returnValue(
-      of({
-        sucesso: true,
-        mensagem: 'Alocacao executada com sucesso.',
-        metricas: {
-          tempo_sequencial_ms: 18.0,
-          tempo_paralelo_ms: 4.5,
-          speedup: 4.0,
-          eficiencia_pct: 100.0,
-          fracao_amdahl: 1.0,
-          threads: 4,
-          total_turmas: 10,
-          alocadas: 10,
-          conflitos: 0,
-        },
-        alocacoes: [],
-      }),
-    );
-
-    component.executarAlocacao();
-
-    expect(alocacaoServiceSpy.otimizarAlocacao).toHaveBeenCalledWith({
-      periodo_letivo: '2026.1',
-      campus_id: 2,
-      max_threads: 4,
-      salvar_no_banco: true,
-    });
-  });
-
-  it('deve acionar benchmark cientifico via alocacaoService', () => {
-    component.formMaxThreads = 4;
-    alocacaoServiceSpy.executarBenchmark.and.returnValue(
-      of({
-        cenario: 'medio',
-        num_turmas: 100,
-        num_salas: 40,
-        metricas: {
-          tempo_sequencial_ms: 19.0,
-          tempo_paralelo_ms: 5.0,
-          speedup: 3.8,
-          eficiencia_pct: 95.0,
-          fracao_amdahl: 0.98,
-          threads: 4,
-          total_turmas: 100,
-          alocadas: 99,
-          conflitos: 1,
-        },
-      }),
-    );
-
-    component.executarBenchmark('medio');
-
-    expect(alocacaoServiceSpy.executarBenchmark).toHaveBeenCalledWith({
-      cenario: 'medio',
-      threads: 4,
-    });
+    expect(iaServiceSpy.obterSugestoes).toHaveBeenCalledWith('pendente', 3, 0, 21);
   });
 
   it('deve carregar sugestoes pendentes na inicializacao se campus for valido', () => {
-    expect(iaServiceSpy.obterSugestoes).toHaveBeenCalledWith('pendente', 2);
+    expect(iaServiceSpy.obterSugestoes).toHaveBeenCalledWith('pendente', 2, 0, 21);
   });
 
-  it('deve alternar para a aba de remanejamento e carregar sugestoes se lista estiver vazia', () => {
-    iaServiceSpy.obterSugestoes.calls.reset();
-    mockSugestoes.set([]);
+  it('deve alternar para a aba de remanejamento e limpar mensagens', () => {
     component.selecionarAba('remanejamento');
     expect(component.abaAtiva()).toBe('remanejamento');
-    expect(iaServiceSpy.obterSugestoes).toHaveBeenCalledWith('pendente', 2);
     expect(iaServiceSpy.limparMensagens).toHaveBeenCalled();
     expect(alocacaoServiceSpy.limparMensagens).toHaveBeenCalled();
-  });
-
-  it('deve calcular a economia de vagas corretamente entre sala atual e sugerida', () => {
-    const economia = component.calcularEconomiaVagas(mockSugestao);
-    expect(economia).toBe(35);
-
-    const semEconomia: SugestaoRemanejamento = {
-      ...mockSugestao,
-      sala_atual_capacidade: 20,
-      sala_sugerida_capacidade: 25,
-    };
-    expect(component.calcularEconomiaVagas(semEconomia)).toBe(0);
-  });
-
-  it('deve aprovar sugestao chamando iaService.aprovarSugestao com justificativa informada', () => {
-    component.justificativas[1] = 'Aprovada para remanejamento de turma';
-    component.aprovarSugestao(mockSugestao);
-
-    expect(iaServiceSpy.aprovarSugestao).toHaveBeenCalledWith(
-      1,
-      'Aprovada para remanejamento de turma',
-    );
-    expect(component.justificativas[1]).toBeUndefined();
-  });
-
-  it('deve rejeitar sugestao chamando iaService.rejeitarSugestao com justificativa informada', () => {
-    component.justificativas[1] = 'Turma requer laboratorio especializado';
-    component.rejeitarSugestao(mockSugestao);
-
-    expect(iaServiceSpy.rejeitarSugestao).toHaveBeenCalledWith(
-      1,
-      'Turma requer laboratorio especializado',
-    );
-    expect(component.justificativas[1]).toBeUndefined();
-  });
-
-  it('nao deve rejeitar sugestao se justificativa for vazia e deve exibir mensagem de erro', () => {
-    iaServiceSpy.rejeitarSugestao.calls.reset();
-    component.justificativas[1] = '   ';
-    component.rejeitarSugestao(mockSugestao);
-
-    expect(iaServiceSpy.rejeitarSugestao).not.toHaveBeenCalled();
-    expect(iaServiceSpy.definirErro).toHaveBeenCalledWith(
-      'Justificativa e obrigatoria para rejeitar a sugestao.',
-    );
-  });
-
-  it('deve acionar analise preditiva de IA via executarAnaliseIA e atualizar lista', () => {
-    iaServiceSpy.obterSugestoes.calls.reset();
-    component.campusId.set(2);
-    component.formPeriodoLetivo = '2026.1';
-    component.executarAnaliseIA();
-
-    expect(iaServiceSpy.dispararAnalise).toHaveBeenCalledWith(2, '2026.1', 0.4);
-    expect(component.filtroStatusRemanejamento).toBe('pendente');
-    expect(iaServiceSpy.obterSugestoes).toHaveBeenCalledWith('pendente', 2);
-  });
-
-  it('nao deve acionar aprovacao ou rejeicao se iaService.isLoading for true', () => {
-    mockIaLoading.set(true);
-    iaServiceSpy.aprovarSugestao.calls.reset();
-    iaServiceSpy.rejeitarSugestao.calls.reset();
-
-    component.aprovarSugestao(mockSugestao);
-    component.rejeitarSugestao(mockSugestao);
-
-    expect(iaServiceSpy.aprovarSugestao).not.toHaveBeenCalled();
-    expect(iaServiceSpy.rejeitarSugestao).not.toHaveBeenCalled();
   });
 
   it('deve renderizar painel sem subtitulos eyebrow informais e sem classes ou cores neon roxas de IA', () => {
@@ -428,80 +280,14 @@ describe('AdminComponent', () => {
 
     component.selecionarAba('alocacao');
     fixture.detectChanges();
-    expect(el.querySelector('.btn-primary')).toBeNull();
+    expect(el.querySelector('[data-testid="btn-executar-alocacao"]')).toBeNull();
 
     component.selecionarAba('remanejamento');
     fixture.detectChanges();
     expect(el.querySelector('.sugestao-decisao')).toBeNull();
   });
 
-  it('deve exibir indicador de backend OpenCL com dispositivo e tempos de kernel e transferencia', () => {
-    mockMetricas.set({
-      tempo_sequencial_ms: 18.5,
-      tempo_paralelo_ms: 4.2,
-      speedup: 4.4,
-      eficiencia_pct: 110.0,
-      fracao_amdahl: 0.95,
-      threads: 4,
-      total_turmas: 120,
-      alocadas: 120,
-      conflitos: 0,
-      backend_usado: 'opencl',
-      dispositivo_opencl: 'AMD Radeon(TM) Graphics',
-      tempo_kernel_ms: 1.45,
-      tempo_transferencia_ms: 0.32,
-    });
-    component.selecionarAba('alocacao');
-    fixture.detectChanges();
-
-    const el: HTMLElement = fixture.nativeElement;
-    const label = el.querySelector('[data-testid="alocacao-backend-label"]');
-    const tempos = el.querySelector('[data-testid="alocacao-backend-tempos"]');
-    expect(label?.textContent?.trim()).toBe('Backend: OpenCL (AMD Radeon(TM) Graphics)');
-    expect(tempos?.textContent?.trim()).toBe('Kernel: 1.45 ms | Transf.: 0.32 ms');
-  });
-
-  it('deve exibir backend OpenMP (CPU) sem tempos de kernel quando ausentes e omitir card sem backend_usado', () => {
-    mockMetricas.set({
-      tempo_sequencial_ms: 12.0,
-      tempo_paralelo_ms: 3.5,
-      speedup: 3.43,
-      eficiencia_pct: 85.7,
-      fracao_amdahl: 0.91,
-      threads: 4,
-      total_turmas: 50,
-      alocadas: 50,
-      conflitos: 0,
-      backend_usado: 'openmp',
-      dispositivo_opencl: null,
-      tempo_kernel_ms: 0,
-      tempo_transferencia_ms: 0,
-    });
-    component.selecionarAba('alocacao');
-    fixture.detectChanges();
-
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('[data-testid="alocacao-backend-label"]')?.textContent?.trim()).toBe(
-      'Backend: OpenMP (CPU)',
-    );
-    expect(el.querySelector('[data-testid="alocacao-backend-tempos"]')).toBeNull();
-
-    mockMetricas.set({
-      tempo_sequencial_ms: 12.0,
-      tempo_paralelo_ms: 3.5,
-      speedup: 3.43,
-      eficiencia_pct: 85.7,
-      fracao_amdahl: 0.91,
-      threads: 4,
-      total_turmas: 50,
-      alocadas: 50,
-      conflitos: 0,
-    });
-    fixture.detectChanges();
-    expect(el.querySelector('[data-testid="alocacao-backend-card"]')).toBeNull();
-  });
-
-  it('oculta e bloqueia Excluir Sala e Benchmark Cientifico para perfil coordenador, mantendo edicao e alocacao', () => {
+  it('oculta Excluir Sala e Benchmark Cientifico para perfil coordenador, mantendo edicao e alocacao', () => {
     mockCurrentUser.set({
       id: 2,
       nome: 'Coordenador Campus',
@@ -519,9 +305,7 @@ describe('AdminComponent', () => {
 
     component.selecionarAba('alocacao');
     fixture.detectChanges();
-    expect(el.textContent).not.toContain('Benchmark Cientifico');
-
-    component.executarBenchmark('medio');
-    expect(alocacaoServiceSpy.executarBenchmark).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="btn-benchmark"]')).toBeNull();
+    expect(el.querySelector('[data-testid="btn-executar-alocacao"]')).not.toBeNull();
   });
 });

@@ -59,12 +59,19 @@ export class IaService {
   readonly errorMessage = signal<string | null>(null);
   readonly sucessoMessage = signal<string | null>(null);
 
-  obterSugestoes(status?: string, campusId?: number): Observable<SugestaoRemanejamento[]> {
+  obterSugestoes(
+    status?: string,
+    campusId?: number,
+    skip?: number,
+    limit?: number,
+  ): Observable<SugestaoRemanejamento[]> {
     this.isLoading.set(true);
     this.errorMessage.set(null);
     let params = new HttpParams();
     if (status) params = params.set('status', status);
     if (campusId && campusId > 0) params = params.set('campus_id', campusId.toString());
+    if (skip !== undefined) params = params.set('skip', skip.toString());
+    if (limit !== undefined) params = params.set('limit', limit.toString());
 
     return this.http.get<SugestaoRemanejamento[]>(`${this.baseUrl}/sugestoes`, { params }).pipe(
       tap((res) => this.sugestoes.set(res)),
