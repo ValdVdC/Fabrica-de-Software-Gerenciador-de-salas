@@ -9,6 +9,7 @@ import {
   FileText,
   Clock,
   LogOut,
+  Users,
 } from 'lucide-angular';
 import { AuthService, UserRole } from '../../services/auth.service';
 import { ToastContainerComponent } from '../../shared/ui/toast/toast-container.component';
@@ -52,6 +53,15 @@ import { ToastContainerComponent } from '../../shared/ui/toast/toast-container.c
                 aria-hidden="true"
               />
               Secretaria Acadêmica
+            </a>
+            <a routerLink="/usuarios" routerLinkActive="active" class="nav-link">
+              <lucide-angular
+                [img]="icons.users"
+                [size]="16"
+                [strokeWidth]="2"
+                aria-hidden="true"
+              />
+              Usuários
             </a>
           }
           @if (authService.hasRole('professor')) {
@@ -158,6 +168,7 @@ export class ShellComponent {
     relatorios: FileText,
     historico: Clock,
     logout: LogOut,
+    users: Users,
   };
 
   formatarPerfil(perfil: UserRole | null): string {

@@ -2,6 +2,8 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap, finalize } from 'rxjs';
 
+import { UserRole } from './auth.service';
+
 export type TipoSalaType = 'regular' | 'laboratorio' | 'auditorio' | 'reuniao';
 
 export interface Sala {
@@ -58,6 +60,10 @@ export interface SalaEquipamentoCreate {
 
 /* prettier-ignore */
 export interface UsuarioRead { id: number; campus_id: number | null; nome: string; email: string; perfil: string; ativo: boolean; }
+/* prettier-ignore */
+export interface UsuarioCreate { campus_id: number; nome: string; email: string; perfil: UserRole; senha: string; }
+/* prettier-ignore */
+export interface UsuarioUpdate { nome?: string; email?: string; perfil?: UserRole; ativo?: boolean; }
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
@@ -98,10 +104,43 @@ export class AdminService {
     );
   }
 
-  listarUsuarios(campusId?: number, q?: string): Observable<UsuarioRead[]> {
+  listarUsuarios(
+    campusId?: number,
+    q?: string,
+    skip?: number,
+    limit?: number,
+  ): Observable<UsuarioRead[]> {
     return this.executar(
-      this.http.get<UsuarioRead[]>('/api/v1/usuarios', this.montarParamsBusca(campusId, q)),
+      this.http.get<UsuarioRead[]>(
+        '/api/v1/usuarios',
+        this.montarParamsBusca(campusId, q, skip, limit),
+      ),
       (dados) => this._usuarios.set(dados),
+    );
+  }
+
+  obterUsuario(usuarioId: number): Observable<UsuarioRead> {
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0)
+      throw new Error('Identificador de usuario invalido');
+    return this.executar(this.http.get<UsuarioRead>(`/api/v1/usuarios/${usuarioId}`), () => {});
+  }
+
+  criarUsuario(payload: UsuarioCreate): Observable<UsuarioRead> {
+    return this.executar(this.http.post<UsuarioRead>('/api/v1/usuarios', payload), (novo) =>
+      this._usuarios.update((lista) => [...lista, novo]),
+    );
+  }
+
+  atualizarUsuario(usuarioId: number, payload: UsuarioUpdate): Observable<UsuarioRead> {
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0)
+      throw new Error('Identificador de usuario invalido');
+    return this.executar(
+      this.http.patch<UsuarioRead>(`/api/v1/usuarios/${usuarioId}`, payload),
+      (atualizado) => {
+        this._usuarios.update((lista) =>
+          lista.map((u) => (u.id === atualizado.id ? atualizado : u)),
+        );
+      },
     );
   }
 

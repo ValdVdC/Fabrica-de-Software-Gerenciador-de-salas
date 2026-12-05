@@ -72,6 +72,7 @@ describe('Componentes Shell, Login e Aluno', () => {
     expect(getLinks()).toEqual([
       'Administração',
       'Secretaria Acadêmica',
+      'Usuários',
       'Dashboard',
       'Relatórios',
       'Histórico',
@@ -85,6 +86,7 @@ describe('Componentes Shell, Login e Aluno', () => {
     expect(getLinks()).toEqual([
       'Administração',
       'Secretaria Acadêmica',
+      'Usuários',
       'Dashboard',
       'Relatórios',
       'Histórico',
@@ -92,7 +94,13 @@ describe('Componentes Shell, Login e Aluno', () => {
 
     seedAuthViaLogin(auth, httpMock, 'secretaria');
     fixture.detectChanges();
-    expect(getLinks()).toEqual(['Secretaria Acadêmica', 'Dashboard', 'Relatórios', 'Histórico']);
+    expect(getLinks()).toEqual([
+      'Secretaria Acadêmica',
+      'Usuários',
+      'Dashboard',
+      'Relatórios',
+      'Histórico',
+    ]);
 
     seedAuthViaLogin(auth, httpMock, 'professor');
     fixture.detectChanges();

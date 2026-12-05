@@ -9,6 +9,7 @@ import { AlunoComponent } from './pages/aluno/aluno.component';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { RelatoriosComponent } from './pages/relatorios/relatorios.component';
 import { HistoricoComponent } from './pages/historico/historico.component';
+import { UsuariosCampiTabComponent } from './pages/admin/tabs/usuarios-campi-tab.component';
 import { authGuard, guestGuard } from './guards/auth.guard';
 import { roleGuard } from './guards/role.guard';
 import { AuthService } from './services/auth.service';
@@ -47,6 +48,12 @@ export const routes: Routes = [
       {
         path: 'secretaria',
         component: SecretariaComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['admin', 'coordenador', 'secretaria'] },
+      },
+      {
+        path: 'usuarios',
+        component: UsuariosCampiTabComponent,
         canActivate: [roleGuard],
         data: { roles: ['admin', 'coordenador', 'secretaria'] },
       },
