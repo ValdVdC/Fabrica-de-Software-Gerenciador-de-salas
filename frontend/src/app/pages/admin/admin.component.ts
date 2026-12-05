@@ -1,156 +1,54 @@
-import { Component, OnInit, inject, signal, computed, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
-import {
-  AdminService,
-  Sala,
-  SalaCreate,
-  SalaUpdate,
-  EquipamentoCreate,
-} from '../../services/admin.service';
+import { AdminService } from '../../services/admin.service';
 import { AuthService } from '../../services/auth.service';
 import { AlocacaoService, MetricasAlocacao } from '../../services/alocacao.service';
+import { CampusService } from '../../services/campus.service';
 import { IaService, SugestaoRemanejamento } from '../../services/ia.service';
+import { SelectComponent, SelectOption } from '../../shared/ui/select/select.component';
+import { EquipamentosTabComponent } from './tabs/equipamentos-tab.component';
+import { SalasTabComponent } from './tabs/salas-tab.component';
 
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, SelectComponent, SalasTabComponent, EquipamentosTabComponent],
   // prettier-ignore
   template: `
     <div class="admin-container">
-      <header class="admin-header">
-        <h2>Gestao de Infraestrutura e Espacos</h2>
-        <p>Painel operacional de salas academicas, recursos materiais e alocacao com IA (Human-in-the-Loop).</p>
+      <header class="admin-header admin-header-row">
+        <div><h2>Gestão de Infraestrutura e Espaços</h2><p>Painel operacional de salas acadêmicas, recursos materiais e alocação com IA.</p></div>
+        @if (isAdmin() && campiOpcoes().length > 0) {
+          <div class="admin-campus-picker"><sigaas-select id="admin-campus-select" rotulo="Campus ativo" placeholder="Selecione o campus…" [opcoes]="campiOpcoes()" [pesquisavel]="true" [ngModel]="campusId()" (ngModelChange)="aoTrocarCampus($event)" name="adminCampus" /></div>
+        }
       </header>
 
       <nav class="tabs-nav" aria-label="Abas">
-        <button type="button" [class.active]="abaAtiva() === 'salas'" (click)="selecionarAba('salas')">Salas &amp; Espacos</button>
+        <button type="button" [class.active]="abaAtiva() === 'salas'" (click)="selecionarAba('salas')">Salas &amp; Espaços</button>
         <button type="button" [class.active]="abaAtiva() === 'equipamentos'" (click)="selecionarAba('equipamentos')">Equipamentos</button>
-        <button type="button" [class.active]="abaAtiva() === 'alocacao'" (click)="selecionarAba('alocacao')">Alocacao Inteligente</button>
+        <button type="button" [class.active]="abaAtiva() === 'alocacao'" (click)="selecionarAba('alocacao')">Alocação Inteligente</button>
         <button type="button" [class.active]="abaAtiva() === 'remanejamento'" (click)="selecionarAba('remanejamento')">
           Remanejamento IA
           @if (sugestoesPendentesCount() > 0) {
             <span class="tab-badge" data-testid="remanejamento-badge">{{ sugestoesPendentesCount() }}</span>
           }
         </button>
-        <button type="button" [class.active]="abaAtiva() === 'resumo'" (click)="selecionarAba('resumo')">Resumo &amp; Metricas</button>
+        <button type="button" [class.active]="abaAtiva() === 'resumo'" (click)="selecionarAba('resumo')">Resumo &amp; Métricas</button>
       </nav>
 
-      @if (campusId <= 0) { <div class="alert alert-error">Campus nao identificado para o usuario autenticado.</div> }
+      @if (campusId() <= 0) { <div class="alert alert-error">Campus não identificado para o usuário autenticado.</div> }
       @if (adminService.errorMessage()) { <div class="alert alert-error">{{ adminService.errorMessage() }}</div> }
       @if (alocacaoService.errorMessage()) { <div class="alert alert-error">{{ alocacaoService.errorMessage() }}</div> }
       @if (iaService.errorMessage()) { <div class="alert alert-error">{{ iaService.errorMessage() }}</div> }
-      @if (mensagemSucesso()) { <div class="alert alert-success">{{ mensagemSucesso() }}</div> }
       @if (alocacaoService.sucessoMessage()) { <div class="alert alert-success">{{ alocacaoService.sucessoMessage() }}</div> }
       @if (iaService.sucessoMessage()) { <div class="alert alert-success">{{ iaService.sucessoMessage() }}</div> }
 
       @if (abaAtiva() === 'salas') {
-        @if (podeGerenciar()) {
-        @if (salaEmEdicao(); as editando) {
-          <div class="panel-card edit-card">
-            <h3>Editar Sala {{ editando.bloco }} - {{ editando.numero }}</h3>
-            <form (ngSubmit)="salvarEdicao()" class="form-row">
-              <input type="text" [(ngModel)]="formEditBloco" name="editBloco" required maxlength="50" placeholder="Bloco (Ex: A)" class="form-input" />
-              <input type="text" [(ngModel)]="formEditNumero" name="editNumero" required maxlength="50" placeholder="Numero (Ex: 101)" class="form-input" />
-              <select [(ngModel)]="formEditTipo" name="editTipo" class="form-input form-select">
-                <option value="regular">Regular</option>
-                <option value="laboratorio">Laboratorio</option>
-                <option value="auditorio">Auditorio</option>
-                <option value="reuniao">Reuniao</option>
-              </select>
-              <input type="number" [(ngModel)]="formEditCapacidade" name="editCapacidade" min="1" max="5000" placeholder="Capacidade" class="form-input tabular-nums" />
-              <button type="submit" [disabled]="adminService.isLoading()" class="btn-primary">Atualizar Sala</button>
-              <button type="button" (click)="cancelarEdicao()" class="btn-secondary">Cancelar</button>
-            </form>
-          </div>
-        } @else {
-          <div class="panel-card">
-            <h3>Cadastrar Nova Sala</h3>
-            <form (ngSubmit)="cadastrarSala()" class="form-row">
-              <input type="text" [(ngModel)]="formBloco" name="bloco" required maxlength="50" placeholder="Bloco (Ex: A)" class="form-input" />
-              <input type="text" [(ngModel)]="formNumero" name="numero" required maxlength="50" placeholder="Numero (Ex: 101)" class="form-input" />
-              <select [(ngModel)]="formTipo" name="tipo" class="form-input form-select"><option value="regular">Regular</option><option value="laboratorio">Laboratorio</option><option value="auditorio">Auditorio</option><option value="reuniao">Reuniao</option></select>
-              <input type="number" [(ngModel)]="formCapacidade" name="capacidade" min="1" max="5000" placeholder="Capacidade" class="form-input tabular-nums" />
-              <button type="submit" [disabled]="adminService.isLoading() || campusId <= 0" class="btn-primary">Salvar Sala</button>
-            </form>
-          </div>
-        }
-        }
-
-        <div class="panel-card"><div class="form-row"><input type="text" data-testid="busca-salas-input" [(ngModel)]="buscaSalas" (ngModelChange)="aoDigitarBuscaSalas($event)" name="buscaSalas" maxlength="100" placeholder="Pesquisar sala por bloco ou numero..." class="form-input flex-2" /></div></div>
-
-        <div class="table-card">
-          <table class="data-table">
-            <thead><tr><th>Bloco / Sala</th><th>Tipo</th><th>Capacidade</th><th>Turnos</th><th>Acoes</th></tr></thead>
-            <tbody>
-              @for (sala of adminService.salas(); track sala.id) {
-                <tr>
-                  <td class="font-bold">{{ sala.bloco }} - Sala {{ sala.numero }}</td>
-                  <td><span class="badge">{{ sala.tipo }}</span></td>
-                  <td class="tabular-nums">{{ sala.capacidade }} alunos</td>
-                  <td>{{ (sala.turnos_disponiveis || []).join(', ') || 'Nenhum' }}</td>
-                  <td>
-                    @if (podeGerenciar()) {
-                    <div class="actions-cell">
-                      <button type="button" class="btn-action btn-edit" (click)="iniciarEdicao(sala)" [disabled]="adminService.isLoading()">Editar</button>
-                      @if (isAdmin()) {
-                      <button type="button" class="btn-action btn-delete" (click)="excluirSala(sala)" [disabled]="adminService.isLoading()">Excluir</button>
-                      }
-                    </div>
-                    } @else { <span>-</span> }
-                  </td>
-                </tr>
-              } @empty {
-                <tr><td colspan="5" class="empty-msg">Nenhuma sala cadastrada neste campus.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <app-salas-tab [campusId]="campusId()" [podeGerenciar]="podeGerenciar()" [isAdmin]="isAdmin()" />
       }
 
       @if (abaAtiva() === 'equipamentos') {
-        @if (podeGerenciar()) {
-        <div class="panel-card">
-          <h3>Novo Equipamento no Catalogo</h3>
-          <form (ngSubmit)="cadastrarEquipamento()" class="form-row">
-            <input type="text" [(ngModel)]="formEquipNome" name="equipNome" required minlength="2" maxlength="100" placeholder="Nome (Ex: Projetor)" class="form-input flex-2" />
-            <input type="text" [(ngModel)]="formEquipDesc" name="equipDesc" maxlength="255" placeholder="Descricao (opcional)" class="form-input flex-2" />
-            <button type="submit" [disabled]="adminService.isLoading()" class="btn-primary">Cadastrar Item</button>
-          </form>
-        </div>
-
-        <div class="panel-card">
-          <h3>Vincular Equipamento a Sala</h3>
-          <form (ngSubmit)="vincularEquipamento()" class="form-row">
-            <select [(ngModel)]="formAssocSalaId" name="assocSala" required class="form-input form-select">
-              <option [ngValue]="null" disabled>Selecione a Sala</option>
-              @for (s of adminService.salas(); track s.id) { <option [ngValue]="s.id">{{ s.bloco }} - Sala {{ s.numero }}</option> }
-            </select>
-            <select [(ngModel)]="formAssocEquipId" name="assocEquip" required class="form-input form-select">
-              <option [ngValue]="null" disabled>Selecione o Equipamento</option>
-              @for (eq of adminService.equipamentos(); track eq.id) { <option [ngValue]="eq.id">{{ eq.nome }}</option> }
-            </select>
-            <input type="number" [(ngModel)]="formAssocQtd" name="assocQtd" min="1" max="1000" placeholder="Qtd" class="form-input tabular-nums" style="max-width: 90px;" />
-            <button type="submit" [disabled]="adminService.isLoading() || !formAssocSalaId || !formAssocEquipId" class="btn-primary">Vincular</button>
-          </form>
-        </div>
-        }
-
-        <div class="table-card">
-          <table class="data-table">
-            <thead><tr><th>ID</th><th>Equipamento</th><th>Descricao</th><th>Data</th></tr></thead>
-            <tbody>
-              @for (eq of adminService.equipamentos(); track eq.id) {
-                <tr><td class="tabular-nums">#{{ eq.id }}</td><td class="font-bold">{{ eq.nome }}</td><td>{{ eq.descricao || 'Sem descricao' }}</td><td class="tabular-nums">{{ eq.created_at | date:'shortDate' }}</td></tr>
-              } @empty {
-                <tr><td colspan="4" class="empty-msg">Nenhum equipamento cadastrado.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <app-equipamentos-tab [podeGerenciar]="podeGerenciar()" />
       }
 
       @if (abaAtiva() === 'alocacao') {
@@ -178,7 +76,7 @@ import { IaService, SugestaoRemanejamento } from '../../services/ia.service';
                 Persistir no PostgreSQL
               </label>
             </div>
-            <button type="button" (click)="executarAlocacao()" [disabled]="alocacaoService.isLoading() || campusId <= 0" class="btn-primary">
+            <button type="button" (click)="executarAlocacao()" [disabled]="alocacaoService.isLoading() || campusId() <= 0" class="btn-primary">
               {{ alocacaoService.isLoading() ? 'Processando...' : 'Executar Alocacao Inteligente' }}
             </button>
             @if (isAdmin()) {
@@ -284,7 +182,7 @@ import { IaService, SugestaoRemanejamento } from '../../services/ia.service';
                 <option value="">Todas</option>
               </select>
               @if (podeGerenciar()) {
-              <button type="button" (click)="executarAnaliseIA()" [disabled]="iaService.isLoading() || campusId <= 0" class="btn-secondary">
+              <button type="button" (click)="executarAnaliseIA()" [disabled]="iaService.isLoading() || campusId() <= 0" class="btn-secondary">
                 {{ iaService.isLoading() ? 'Processando...' : 'Executar Analise IA' }}
               </button>
               }
@@ -423,36 +321,18 @@ export class AdminComponent implements OnInit {
   readonly adminService = inject(AdminService);
   readonly authService = inject(AuthService);
   readonly alocacaoService = inject(AlocacaoService);
+  readonly campusService = inject(CampusService);
   readonly iaService = inject(IaService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly buscaSalas$ = new Subject<string>();
-  buscaSalas = '';
 
   readonly abaAtiva = signal<'salas' | 'equipamentos' | 'alocacao' | 'remanejamento' | 'resumo'>(
     'salas',
   );
-  readonly mensagemSucesso = signal<string | null>(null);
   readonly podeGerenciar = computed(() => this.authService.canManageCampus());
   readonly isAdmin = computed(() => this.authService.isAdminOnly());
-
-  campusId = 0;
-  formBloco = '';
-  formNumero = '';
-  formTipo: 'regular' | 'laboratorio' | 'auditorio' | 'reuniao' = 'regular';
-  formCapacidade = 40;
-
-  readonly salaEmEdicao = signal<Sala | null>(null);
-  formEditBloco = '';
-  formEditNumero = '';
-  formEditTipo: 'regular' | 'laboratorio' | 'auditorio' | 'reuniao' = 'regular';
-  formEditCapacidade = 40;
-
-  formAssocSalaId: number | null = null;
-  formAssocEquipId: number | null = null;
-  formAssocQtd = 1;
-
-  formEquipNome = '';
-  formEquipDesc = '';
+  readonly campusId = signal(0);
+  readonly campiOpcoes = computed<SelectOption<number>[]>(() =>
+    this.campusService.campi().map((c) => ({ valor: c.id, rotulo: `${c.nome} (${c.cidade})` })),
+  );
 
   // Formulario da aba de Alocacao Inteligente
   formPeriodoLetivo = '2026.1';
@@ -485,45 +365,39 @@ export class AdminComponent implements OnInit {
       .reduce((acc, s) => acc + this.calcularEconomiaVagas(s), 0);
   });
 
+  // prettier-ignore
   ngOnInit(): void {
     const user = this.authService.currentUser();
-    this.campusId = user?.campus_id && user.campus_id > 0 ? user.campus_id : 0;
-    this.buscaSalas$
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe((q) => {
-        if (this.campusId > 0)
-          this.adminService.listarSalas(this.campusId, q).subscribe({ error: () => {} });
-      });
-    if (this.campusId > 0) {
-      this.adminService.listarSalas(this.campusId).subscribe({ error: () => {} });
-      this.iaService.obterSugestoes('pendente', this.campusId).subscribe({ error: () => {} });
-    }
-    this.adminService.listarEquipamentos().subscribe({ error: () => {} });
+    const initialCampus = user?.campus_id && user.campus_id > 0 ? user.campus_id : 0;
+    this.campusId.set(initialCampus);
+    if (this.isAdmin()) this.campusService.listarCampi().subscribe({ next: (c) => { if (this.campusId() <= 0 && c.length > 0) this.aoTrocarCampus(c[0].id); }, error: () => {} });
+    if (initialCampus > 0) this.iaService.obterSugestoes('pendente', initialCampus).subscribe({ error: () => {} });
   }
 
-  // prettier-ignore
-  aoDigitarBuscaSalas(termo: string): void { this.buscaSalas$.next(termo); }
+  aoTrocarCampus(novoCampusId: number | null): void {
+    if (!novoCampusId || novoCampusId <= 0) return;
+    this.campusId.set(novoCampusId);
+    this.carregarSugestoes();
+  }
 
   selecionarAba(aba: 'salas' | 'equipamentos' | 'alocacao' | 'remanejamento' | 'resumo'): void {
     this.abaAtiva.set(aba);
-    this.mensagemSucesso.set(null);
     this.iaService.limparMensagens();
     this.alocacaoService.limparMensagens();
-    this.cancelarEdicao();
-    if (aba === 'remanejamento' && this.campusId > 0 && this.iaService.sugestoes().length === 0) {
+    if (aba === 'remanejamento' && this.campusId() > 0 && this.iaService.sugestoes().length === 0) {
       this.carregarSugestoes();
     }
   }
 
   carregarSugestoes(): void {
     const statusFiltro = this.filtroStatusRemanejamento || undefined;
-    const campus = this.campusId > 0 ? this.campusId : undefined;
+    const campus = this.campusId() > 0 ? this.campusId() : undefined;
     this.iaService.obterSugestoes(statusFiltro, campus).subscribe({ error: () => {} });
   }
 
   executarAnaliseIA(): void {
-    if (!this.podeGerenciar() || this.campusId <= 0 || this.iaService.isLoading()) return;
-    this.iaService.dispararAnalise(this.campusId, this.formPeriodoLetivo, 0.4).subscribe({
+    if (!this.podeGerenciar() || this.campusId() <= 0 || this.iaService.isLoading()) return;
+    this.iaService.dispararAnalise(this.campusId(), this.formPeriodoLetivo, 0.4).subscribe({
       next: () => {
         this.filtroStatusRemanejamento = 'pendente';
         this.carregarSugestoes();
@@ -564,142 +438,6 @@ export class AdminComponent implements OnInit {
     return Math.max(0, atual - sugerida);
   }
 
-  iniciarEdicao(sala: Sala): void {
-    if (!this.podeGerenciar()) return;
-    this.salaEmEdicao.set(sala);
-    this.formEditBloco = sala.bloco;
-    this.formEditNumero = sala.numero;
-    this.formEditTipo = sala.tipo;
-    this.formEditCapacidade = sala.capacidade;
-    this.mensagemSucesso.set(null);
-  }
-
-  cancelarEdicao(): void {
-    this.salaEmEdicao.set(null);
-  }
-
-  salvarEdicao(): void {
-    const salaAtual = this.salaEmEdicao();
-    if (!this.podeGerenciar() || !salaAtual || this.adminService.isLoading()) return;
-
-    const bloco = this.formEditBloco.trim();
-    const numero = this.formEditNumero.trim();
-    if (!bloco || !numero) return;
-
-    const capNum = Math.floor(Number(this.formEditCapacidade));
-    if (isNaN(capNum) || capNum < 1 || capNum > 5000) return;
-
-    const payload: SalaUpdate = {
-      bloco,
-      numero,
-      tipo: this.formEditTipo,
-      capacidade: capNum,
-    };
-
-    this.adminService.atualizarSala(salaAtual.id, payload).subscribe({
-      next: () => {
-        this.mensagemSucesso.set(`Sala ${bloco} - ${numero} atualizada com sucesso.`);
-        this.cancelarEdicao();
-      },
-      error: () => {},
-    });
-  }
-
-  cadastrarSala(): void {
-    if (!this.podeGerenciar() || this.adminService.isLoading() || this.campusId <= 0) return;
-
-    const bloco = this.formBloco.trim();
-    const numero = this.formNumero.trim();
-    if (!bloco || !numero) return;
-
-    const capNum = Math.floor(Number(this.formCapacidade));
-    if (isNaN(capNum) || capNum < 1 || capNum > 5000) return;
-
-    const payload: SalaCreate = {
-      campus_id: this.campusId,
-      bloco,
-      numero,
-      tipo: this.formTipo,
-      capacidade: capNum,
-      turnos_disponiveis: ['matutino', 'vespertino', 'noturno'],
-    };
-
-    this.adminService.criarSala(payload).subscribe({
-      next: (novaSala) => {
-        this.mensagemSucesso.set(
-          `Sala ${novaSala.bloco} - ${novaSala.numero} cadastrada com sucesso.`,
-        );
-        this.formBloco = '';
-        this.formNumero = '';
-        this.formCapacidade = 40;
-        this.formTipo = 'regular';
-      },
-      error: () => {},
-    });
-  }
-
-  excluirSala(sala: Sala): void {
-    if (!this.isAdmin() || this.adminService.isLoading()) return;
-    this.adminService.excluirSala(sala.id).subscribe({
-      next: () => {
-        this.mensagemSucesso.set(`Sala ${sala.bloco} - ${sala.numero} excluida com sucesso.`);
-        if (this.salaEmEdicao()?.id === sala.id) {
-          this.cancelarEdicao();
-        }
-      },
-      error: () => {},
-    });
-  }
-
-  cadastrarEquipamento(): void {
-    if (!this.podeGerenciar() || this.adminService.isLoading()) return;
-
-    const nome = this.formEquipNome.trim();
-    if (!nome) return;
-
-    const payload: EquipamentoCreate = {
-      nome,
-      descricao: this.formEquipDesc.trim() || undefined,
-    };
-
-    this.adminService.criarEquipamento(payload).subscribe({
-      next: (novo) => {
-        this.mensagemSucesso.set(`Equipamento '${novo.nome}' cadastrado com sucesso.`);
-        this.formEquipNome = '';
-        this.formEquipDesc = '';
-      },
-      error: () => {},
-    });
-  }
-
-  vincularEquipamento(): void {
-    if (
-      !this.podeGerenciar() ||
-      this.adminService.isLoading() ||
-      !this.formAssocSalaId ||
-      !this.formAssocEquipId
-    )
-      return;
-
-    const qtdNum = Math.floor(Number(this.formAssocQtd));
-    if (isNaN(qtdNum) || qtdNum < 1 || qtdNum > 1000) return;
-
-    this.adminService
-      .associarEquipamento(this.formAssocSalaId, {
-        equipamento_id: this.formAssocEquipId,
-        quantidade: qtdNum,
-      })
-      .subscribe({
-        next: () => {
-          this.mensagemSucesso.set('Equipamento vinculado a sala com sucesso.');
-          this.formAssocSalaId = null;
-          this.formAssocEquipId = null;
-          this.formAssocQtd = 1;
-        },
-        error: () => {},
-      });
-  }
-
   formatarBackendExecucao(m: MetricasAlocacao): string {
     const backend = (m.backend_usado || '').trim().toLowerCase();
     if (backend === 'opencl') {
@@ -732,18 +470,19 @@ export class AdminComponent implements OnInit {
   }
 
   executarAlocacao(): void {
-    if (!this.podeGerenciar() || this.campusId <= 0 || this.alocacaoService.isLoading()) return;
+    const cid = this.campusId();
+    if (!this.podeGerenciar() || cid <= 0 || this.alocacaoService.isLoading()) return;
     this.alocacaoService
       .otimizarAlocacao({
         periodo_letivo: this.formPeriodoLetivo.trim() || '2026.1',
-        campus_id: this.campusId,
+        campus_id: cid,
         max_threads: Number(this.formMaxThreads) || 4,
         salvar_no_banco: this.formSalvarNoBanco,
       })
       .subscribe({
         next: () => {
           if (this.formSalvarNoBanco) {
-            this.adminService.listarSalas(this.campusId).subscribe({ error: () => {} });
+            this.adminService.listarSalas(cid, '', 0, 21).subscribe({ error: () => {} });
           }
         },
         error: () => {},
