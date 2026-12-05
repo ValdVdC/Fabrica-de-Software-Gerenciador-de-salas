@@ -1,109 +1,121 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { Building2, LogIn, LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, LucideAngularModule],
   template: `
-    <div class="login-box">
-      <h2>SIGAAS - Acesso ao Sistema</h2>
-      <p class="desc">Sistema Integrado de Gestao de Salas e Escalas</p>
+    <main class="login-page">
+      <section class="login-box" aria-labelledby="login-title">
+        <header class="login-header">
+          <span class="login-brand-icon" aria-hidden="true">
+            <lucide-angular [img]="icons.building" [size]="22" [strokeWidth]="2" />
+          </span>
+          <div>
+            <h1 id="login-title">SIGAAS — Acesso ao Sistema</h1>
+            <p class="desc">Sistema Integrado de Gestão de Salas e Escalas</p>
+          </div>
+        </header>
 
-      @if (errorMessage()) {
-        <div class="alert-error" role="alert">{{ errorMessage() }}</div>
-      }
+        @if (errorMessage()) {
+          <div id="login-error" class="alert alert-error" role="alert" aria-live="polite">
+            {{ errorMessage() }}
+          </div>
+        }
 
-      <form (ngSubmit)="onSubmit()" class="login-form">
-        <div class="form-group">
-          <label for="email">Email Institucional</label>
-          <input
-            id="email"
-            type="email"
-            name="email"
-            [(ngModel)]="email"
-            required
-            maxlength="255"
-            placeholder="exemplo@sigaas.edu"
-            class="form-control"
-            [disabled]="isLoading()"
-          />
-        </div>
+        <form (ngSubmit)="onSubmit()" class="login-form" novalidate>
+          <div class="form-group">
+            <label for="email" class="sigaas-field-label">E-mail institucional</label>
+            <input
+              id="email"
+              type="email"
+              name="email"
+              [(ngModel)]="email"
+              required
+              maxlength="255"
+              autocomplete="email"
+              inputmode="email"
+              spellcheck="false"
+              placeholder="nome@sigaas.edu"
+              class="form-input"
+              [disabled]="isLoading()"
+              [attr.aria-invalid]="!!errorMessage()"
+              [attr.aria-describedby]="errorMessage() ? 'login-error' : null"
+            />
+          </div>
 
-        <div class="form-group">
-          <label for="senha">Senha</label>
-          <input
-            id="senha"
-            type="password"
-            name="senha"
-            [(ngModel)]="senha"
-            required
-            maxlength="72"
-            placeholder="Digite sua senha"
-            class="form-control"
-            [disabled]="isLoading()"
-          />
-        </div>
+          <div class="form-group">
+            <label for="senha" class="sigaas-field-label">Senha</label>
+            <input
+              id="senha"
+              type="password"
+              name="senha"
+              [(ngModel)]="senha"
+              required
+              maxlength="72"
+              autocomplete="current-password"
+              placeholder="Digite sua senha"
+              class="form-input"
+              [disabled]="isLoading()"
+              [attr.aria-invalid]="!!errorMessage()"
+              [attr.aria-describedby]="errorMessage() ? 'login-error' : null"
+            />
+          </div>
 
-        <button type="submit" class="btn-submit" [disabled]="isLoading() || !email || !senha">
-          {{ isLoading() ? 'Autenticando...' : 'Entrar' }}
-        </button>
-      </form>
-    </div>
+          <button
+            type="submit"
+            class="btn-primary btn-submit login-submit"
+            [disabled]="isLoading() || !email.trim() || !senha"
+          >
+            <lucide-angular [img]="icons.login" [size]="16" [strokeWidth]="2" aria-hidden="true" />
+            <span>{{ isLoading() ? 'Autenticando…' : 'Entrar' }}</span>
+          </button>
+        </form>
+      </section>
+    </main>
   `,
-  // prettier-ignore
-  styles: [`
-    .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 0.5rem; border-radius: 4px; font-size: 0.8125rem; margin-bottom: 0.75rem; }
-    .login-form, .form-group { display: flex; flex-direction: column; gap: 0.75rem; }
-    .form-group { gap: 0.25rem; }
-    .form-group label { font-size: 0.8125rem; font-weight: 600; color: #334155; }
-    .form-control { padding: 0.5rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.875rem; transition: border-color 0.15s ease; } .form-control:focus { border-color: #0f172a; outline: none; }
-    .btn-submit { margin-top: 0.25rem; padding: 0.55rem; background: #0f172a; color: #fff; font-weight: 600; border: none; border-radius: 4px; cursor: pointer; transition: background-color 0.15s ease; } .btn-submit:hover:not(:disabled) { background: #1e293b; }
-    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
-  `],
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
+  readonly icons = { building: Building2, login: LogIn };
   email = '';
   senha = '';
   readonly isLoading = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  onSubmit(): void {
-    if (!this.email || !this.senha || this.isLoading()) {
-      return;
-    }
-    this.executeLogin(this.email, this.senha);
+  ngOnInit(): void {
+    if (this.auth.isAuthenticated()) this.router.navigate([this.auth.getHomeRoute()]);
   }
 
-  private executeLogin(email: string, senha: string): void {
+  onSubmit(): void {
+    const emailLimpo = this.email.trim();
+    if (!emailLimpo || !this.senha || this.isLoading()) return;
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.auth.login({ email, senha }).subscribe({
-      next: () => {
-        this.isLoading.set(false);
-        this.router.navigate([this.auth.getHomeRoute()]);
-      },
-      error: (err) => {
-        this.isLoading.set(false);
-        const detail = err.error?.detail;
-        if (Array.isArray(detail)) {
-          this.errorMessage.set(
-            detail.map((d: { msg?: string }) => d.msg || 'Erro de validacao').join(', '),
-          );
-        } else {
-          this.errorMessage.set(
-            typeof detail === 'string'
-              ? detail
-              : 'Falha na autenticacao. Verifique suas credenciais.',
-          );
-        }
-      },
-    });
+    this.auth
+      .login({ email: emailLimpo, senha: this.senha })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => (this.isLoading.set(false), this.router.navigate([this.auth.getHomeRoute()])),
+        error: (err) => {
+          this.isLoading.set(false);
+          const d = err?.error?.detail;
+          const off = err?.status === 0 || (typeof err?.status === 'number' && err.status >= 500);
+          // prettier-ignore
+          const msg = Array.isArray(d) ? d.map((x: { msg?: string } | null) => x?.msg || 'Erro de validação').join(', ')
+            : typeof d === 'string' ? d
+            : off ? 'Serviço temporariamente indisponível. Tente novamente em instantes.' : 'Falha na autenticação. Verifique suas credenciais.';
+          this.errorMessage.set(msg);
+        },
+      });
   }
 }

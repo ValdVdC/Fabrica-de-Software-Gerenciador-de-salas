@@ -14,6 +14,9 @@ import {
   DashboardOcupacaoRead,
 } from '../../services/dashboard.service';
 import { AuthService } from '../../services/auth.service';
+import { CampusRead } from '../../services/campus.service';
+import { RelatorioOcupacaoSalaRead } from '../../services/relatorio.service';
+import { UsuarioRead } from '../../services/admin.service';
 import { seedAuthViaLogin } from '../../testing/auth-test-helper';
 import { ShellComponent } from '../../layout/shell/shell.component';
 import { roleGuard } from '../../guards/role.guard';
@@ -26,16 +29,52 @@ describe('DashboardComponent & Roteamento', () => {
   let authService: AuthService;
   let router: Router;
 
+  const mockCampi: CampusRead[] = [
+    { id: 1, nome: 'Campus Central', cidade: 'São Luís', endereco: 'Av. 1', ativo: true },
+    { id: 2, nome: 'Campus Norte', cidade: 'Imperatriz', endereco: 'Av. 2', ativo: true },
+  ];
+
+  const mockUsuarios: UsuarioRead[] = [
+    {
+      id: 4,
+      campus_id: 1,
+      nome: 'Ana Coordenadora',
+      email: 'ana@sigaas.edu',
+      perfil: 'coordenador',
+      ativo: true,
+    },
+  ];
+
+  const mockOcupacaoSalas: RelatorioOcupacaoSalaRead[] = [
+    {
+      sala_id: 10,
+      campus_id: 1,
+      sala: 'A-101',
+      bloco: 'A',
+      numero: '101',
+      tipo: 'regular',
+      capacidade: 40,
+      quantidade_horarios: 21,
+      taxa_ocupacao_semanal: 30,
+    },
+    {
+      sala_id: 11,
+      campus_id: 1,
+      sala: 'B-202',
+      bloco: 'B',
+      numero: '202',
+      tipo: 'laboratorio',
+      capacidade: 30,
+      quantidade_horarios: 35,
+      taxa_ocupacao_semanal: 50,
+    },
+  ];
+
   const mockResumo: DashboardResumoRead = {
     salas_ativas: 14,
     turmas: 28,
     horarios: 56,
-    sugestoes: {
-      pendente: 3,
-      aprovado: 7,
-      rejeitado: 1,
-      total: 11,
-    },
+    sugestoes: { pendente: 3, aprovado: 7, rejeitado: 1, total: 11 },
     vagas_recuperadas: 95,
     eventos_recentes: [
       {
@@ -45,7 +84,7 @@ describe('DashboardComponent & Roteamento', () => {
         snapshot_evento: { entidade: 'horario' },
         tipo_evento: 'remanejamento',
         usuario_responsavel: 4,
-        detalhes: 'Aprovacao de remanejamento para sala 102',
+        detalhes: 'Aprovação de remanejamento para sala 102',
         timestamp: '2026-10-20T12:00:00Z',
       },
     ],
@@ -95,15 +134,21 @@ describe('DashboardComponent & Roteamento', () => {
   function flushDashboardData(
     resumo: DashboardResumoRead = mockResumo,
     ocupacao: DashboardOcupacaoRead = mockOcupacao,
+    incluirCampi = true,
   ): void {
-    const reqResumo = httpMock.expectOne((r) => r.url === '/api/v1/dashboard/resumo');
-    reqResumo.flush(resumo);
-    const reqOcupacao = httpMock.expectOne((r) => r.url === '/api/v1/dashboard/ocupacao');
-    reqOcupacao.flush(ocupacao);
+    if (incluirCampi) {
+      httpMock.expectOne((r) => r.url === '/api/v1/campi').flush(mockCampi);
+    }
+    httpMock.expectOne((r) => r.url === '/api/v1/dashboard/resumo').flush(resumo);
+    httpMock.expectOne((r) => r.url === '/api/v1/dashboard/ocupacao').flush(ocupacao);
+    httpMock
+      .expectOne((r) => r.url === '/api/v1/relatorios/ocupacao-salas')
+      .flush(mockOcupacaoSalas);
+    httpMock.expectOne((r) => r.url === '/api/v1/usuarios').flush(mockUsuarios);
     fixture.detectChanges();
   }
 
-  it('deve renderizar indicadores consolidados e contagens de sugestoes por status', () => {
+  it('deve renderizar indicadores consolidados, badges e nomes resolvidos sem #id', () => {
     seedAuthViaLogin(authService, httpMock, 'coordenador');
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
@@ -116,13 +161,14 @@ describe('DashboardComponent & Roteamento', () => {
     expect(text).toContain('28');
     expect(text).toContain('56');
     expect(text).toContain('95');
-    expect(text).toContain('3');
-    expect(text).toContain('7');
-    expect(text).toContain('1');
-    expect(text).toContain('11');
+    expect(text).toContain('Ana Coordenadora');
+    expect(text).toContain('Campus Central');
+    expect(text).not.toContain('Usuario #4');
+    expect(text).toContain('Ver histórico completo');
+    expect(fixture.nativeElement.querySelectorAll('th[scope="col"]').length).toBe(5);
   });
 
-  it('deve mapear estritamente o padrao ISO 8601 (0=Segunda-feira ate 6=Domingo) e os 4 turnos nos graficos SVG', () => {
+  it('deve mapear ISO 8601 com escala real via ocupacao-salas nos graficos SVG', () => {
     seedAuthViaLogin(authService, httpMock, 'secretaria');
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
@@ -134,8 +180,9 @@ describe('DashboardComponent & Roteamento', () => {
     expect(labelsDia.length).toBe(7);
     expect(labelsDia[0].rotulo).toBe('Segunda-feira');
     expect(labelsDia[0].total).toBe(12);
-    expect(labelsDia[1].rotulo).toBe('Terca-feira');
-    expect(labelsDia[5].rotulo).toBe('Sabado');
+    expect(labelsDia[0].percentual).toBe(52);
+    expect(labelsDia[1].rotulo).toBe('Terça-feira');
+    expect(labelsDia[5].rotulo).toBe('Sábado');
     expect(labelsDia[6].rotulo).toBe('Domingo');
     expect(labelsDia[6].percentual).toBe(0);
 
@@ -143,7 +190,7 @@ describe('DashboardComponent & Roteamento', () => {
     expect(svgs.length).toBeGreaterThanOrEqual(11);
   });
 
-  it('deve exibir seletor de filtro por campus apenas para perfil admin e recarregar dados', () => {
+  it('deve exibir sigaas-select de campus apenas para admin, recarregar e atualizar manualmente', () => {
     seedAuthViaLogin(authService, httpMock, 'coordenador');
     fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
@@ -156,32 +203,41 @@ describe('DashboardComponent & Roteamento', () => {
     fixture.detectChanges();
     flushDashboardData();
 
-    const selectEl = fixture.nativeElement.querySelector('#filtro-campus');
-    expect(selectEl).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#filtro-campus')).not.toBeNull();
+    expect(component.opcoesCampus().length).toBe(3);
 
     component.selecionarCampus(2);
-    const reqResumo = httpMock.expectOne(
-      (r) => r.url === '/api/v1/dashboard/resumo' && r.params.get('campus_id') === '2',
-    );
-    reqResumo.flush(mockResumo);
-    const reqOcup = httpMock.expectOne(
-      (r) => r.url === '/api/v1/dashboard/ocupacao' && r.params.get('campus_id') === '2',
-    );
-    reqOcup.flush(mockOcupacao);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.skeleton-kpi-card')).not.toBeNull();
+
+    httpMock
+      .expectOne((r) => r.url === '/api/v1/dashboard/resumo' && r.params.get('campus_id') === '2')
+      .flush(mockResumo);
+    httpMock
+      .expectOne((r) => r.url === '/api/v1/dashboard/ocupacao' && r.params.get('campus_id') === '2')
+      .flush(mockOcupacao);
+    httpMock
+      .expectOne(
+        (r) => r.url === '/api/v1/relatorios/ocupacao-salas' && r.params.get('campus_id') === '2',
+      )
+      .flush(mockOcupacaoSalas);
+    httpMock
+      .expectOne((r) => r.url === '/api/v1/usuarios' && r.params.get('campus_id') === '2')
+      .flush(mockUsuarios);
+    fixture.detectChanges();
+
+    component.atualizar();
+    flushDashboardData(mockResumo, mockOcupacao, false);
   });
 
-  it('deve exibir estado vazio quando nao houver horarios alocados ou eventos recentes', () => {
+  it('deve exibir sigaas-empty-state quando nao houver horarios alocados ou eventos recentes', () => {
     seedAuthViaLogin(authService, httpMock, 'admin');
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
 
     flushDashboardData(
-      {
-        ...mockResumo,
-        horarios: 0,
-        eventos_recentes: [],
-      },
+      { ...mockResumo, horarios: 0, eventos_recentes: [] },
       {
         por_dia_semana: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dia_semana: d, total_horarios: 0 })),
         por_turno: ['matutino', 'vespertino', 'noturno', 'integral'].map((t) => ({
@@ -191,9 +247,10 @@ describe('DashboardComponent & Roteamento', () => {
       },
     );
 
+    const emptyStates = fixture.nativeElement.querySelectorAll('sigaas-empty-state');
+    expect(emptyStates.length).toBe(2);
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Nenhum evento de auditoria registrado no escopo selecionado.');
-    expect(component.obterItensGraficoDia().every((i) => i.percentual === 0)).toBeTrue();
   });
 
   it('deve exibir alerta de erro quando a API retornar falha HTTP', () => {
@@ -201,13 +258,15 @@ describe('DashboardComponent & Roteamento', () => {
     fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
 
-    const reqResumo = httpMock.expectOne('/api/v1/dashboard/resumo');
-    reqResumo.flush(
-      { detail: 'Falha ao consultar indicadores' },
-      { status: 500, statusText: 'Internal Server Error' },
-    );
-    const reqOcupacao = httpMock.expectOne('/api/v1/dashboard/ocupacao');
-    reqOcupacao.flush(mockOcupacao);
+    httpMock.expectOne((r) => r.url === '/api/v1/campi').flush(mockCampi);
+    httpMock
+      .expectOne('/api/v1/dashboard/resumo')
+      .flush({ detail: 'Falha ao consultar indicadores' }, { status: 500, statusText: 'Error' });
+    httpMock.expectOne('/api/v1/dashboard/ocupacao').flush(mockOcupacao);
+    httpMock
+      .expectOne((r) => r.url === '/api/v1/relatorios/ocupacao-salas')
+      .flush(mockOcupacaoSalas);
+    httpMock.expectOne((r) => r.url === '/api/v1/usuarios').flush(mockUsuarios);
     fixture.detectChanges();
 
     const alertEl = fixture.nativeElement.querySelector('.alert-error');
@@ -219,24 +278,23 @@ describe('DashboardComponent & Roteamento', () => {
     const dashboardRoute = routes
       .find((r) => r.path === '')
       ?.children?.find((c) => c.path === 'dashboard');
-    expect(dashboardRoute).toBeDefined();
-
     const routeSnap = { data: dashboardRoute?.data ?? {} } as unknown as ActivatedRouteSnapshot;
     const stateSnap = { url: '/dashboard' } as RouterStateSnapshot;
 
     for (const allowedRole of ['admin', 'coordenador', 'secretaria'] as const) {
       seedAuthViaLogin(authService, httpMock, allowedRole);
-      const res = TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap));
-      expect(res).toBeTrue();
+      expect(TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap))).toBeTrue();
     }
 
     seedAuthViaLogin(authService, httpMock, 'professor');
-    const resProf = TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap));
-    expect(resProf).toEqual(router.createUrlTree(['/professor']));
+    expect(TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap))).toEqual(
+      router.createUrlTree(['/professor']),
+    );
 
     seedAuthViaLogin(authService, httpMock, 'aluno');
-    const resAluno = TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap));
-    expect(resAluno).toEqual(router.createUrlTree(['/aluno']));
+    expect(TestBed.runInInjectionContext(() => roleGuard(routeSnap, stateSnap))).toEqual(
+      router.createUrlTree(['/aluno']),
+    );
   });
 
   it('deve exibir link Dashboard no ShellComponent apenas para admin, coordenador e secretaria', () => {
@@ -245,15 +303,17 @@ describe('DashboardComponent & Roteamento', () => {
     for (const role of ['admin', 'coordenador', 'secretaria'] as const) {
       seedAuthViaLogin(authService, httpMock, role);
       shellFixture.detectChanges();
-      const navText = shellFixture.nativeElement.querySelector('.header-nav')?.textContent ?? '';
-      expect(navText).toContain('Dashboard');
+      expect(shellFixture.nativeElement.querySelector('.header-nav')?.textContent).toContain(
+        'Dashboard',
+      );
     }
 
     for (const role of ['professor', 'aluno'] as const) {
       seedAuthViaLogin(authService, httpMock, role);
       shellFixture.detectChanges();
-      const navText = shellFixture.nativeElement.querySelector('.header-nav')?.textContent ?? '';
-      expect(navText).not.toContain('Dashboard');
+      expect(shellFixture.nativeElement.querySelector('.header-nav')?.textContent).not.toContain(
+        'Dashboard',
+      );
     }
   });
 });

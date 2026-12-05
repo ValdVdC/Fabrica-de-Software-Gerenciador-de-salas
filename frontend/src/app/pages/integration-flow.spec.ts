@@ -146,12 +146,15 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
 
     const dashFixture = TestBed.createComponent(DashboardComponent);
     dashFixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/v1/campi').flush([]);
     httpMock.expectOne('/api/v1/dashboard/resumo').flush({
       salas_ativas: 2, turmas: 12, horarios: 12,
       sugestoes: { pendente: 0, aprovado: 1, rejeitado: 0, total: 1 },
       vagas_recuperadas: 30, eventos_recentes: [],
     });
     httpMock.expectOne('/api/v1/dashboard/ocupacao').flush({ por_dia_semana: [{ dia_semana: 0, total_horarios: 1 }], por_turno: [{ turno: 'matutino', total_horarios: 1 }] });
+    httpMock.expectOne((r) => r.url === '/api/v1/relatorios/ocupacao-salas').flush([]);
+    httpMock.expectOne('/api/v1/usuarios').flush([]);
     dashFixture.detectChanges();
     for (const token of ['Pendentes: 0', 'Aprovadas: 1', '30']) expect(dashFixture.nativeElement.textContent).toContain(token);
   });
