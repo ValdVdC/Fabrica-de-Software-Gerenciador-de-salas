@@ -11,11 +11,18 @@ import {
   LogOut,
 } from 'lucide-angular';
 import { AuthService, UserRole } from '../../services/auth.service';
+import { ToastContainerComponent } from '../../shared/ui/toast/toast-container.component';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    LucideAngularModule,
+    ToastContainerComponent,
+  ],
   template: `
     <div class="shell-layout">
       <header class="shell-header">
@@ -135,6 +142,7 @@ import { AuthService, UserRole } from '../../services/auth.service';
         <span class="footer-brand">SIGAAS — Sistema Integrado de Gestão Acadêmica</span
         ><span class="version-tag tabular-nums" data-testid="app-version">{{ appVersion }}</span>
       </footer>
+      <sigaas-toast />
     </div>
   `,
 })
