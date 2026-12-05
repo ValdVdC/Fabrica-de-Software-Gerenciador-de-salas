@@ -36,6 +36,7 @@ except ImportError:
     sys.exit(1)
 
 CLICKUP_BASE_URL = "https://api.clickup.com/api/v2"
+REQUEST_TIMEOUT = 15
 
 
 def get_headers(api_key: str = None) -> dict:
@@ -55,7 +56,7 @@ def test_connection(args):
     print("Testando conexão com a API do ClickUp...")
     
     # Obter usuário autenticado
-    res = requests.get(f"{CLICKUP_BASE_URL}/user", headers=headers)
+    res = requests.get(f"{CLICKUP_BASE_URL}/user", headers=headers, timeout=REQUEST_TIMEOUT)
     if res.status_code != 200:
         print(f"[X] Falha na autenticação (HTTP {res.status_code}): {res.text}", file=sys.stderr)
         sys.exit(1)
@@ -65,7 +66,7 @@ def test_connection(args):
     print(f"    Usuario: {user_data.get('username')} ({user_data.get('email')})")
     
     # Listar equipes/workspaces
-    res_teams = requests.get(f"{CLICKUP_BASE_URL}/team", headers=headers)
+    res_teams = requests.get(f"{CLICKUP_BASE_URL}/team", headers=headers, timeout=REQUEST_TIMEOUT)
     if res_teams.status_code == 200:
         teams = res_teams.json().get("teams", [])
         print(f"\nWorkspaces disponiveis ({len(teams)}):")
@@ -74,21 +75,21 @@ def test_connection(args):
             print(f"  - [{team_id}] {team.get('name')}")
             
             # Listar espacos
-            res_spaces = requests.get(f"{CLICKUP_BASE_URL}/team/{team_id}/space?archived=false", headers=headers)
+            res_spaces = requests.get(f"{CLICKUP_BASE_URL}/team/{team_id}/space?archived=false", headers=headers, timeout=REQUEST_TIMEOUT)
             if res_spaces.status_code == 200:
                 spaces = res_spaces.json().get("spaces", [])
                 for sp in spaces:
                     space_id = sp.get("id")
                     print(f"    * Espaco: [{space_id}] {sp.get('name')}")
                     # Listar listas avulsas do espaco
-                    res_lists = requests.get(f"{CLICKUP_BASE_URL}/space/{space_id}/list?archived=false", headers=headers)
+                    res_lists = requests.get(f"{CLICKUP_BASE_URL}/space/{space_id}/list?archived=false", headers=headers, timeout=REQUEST_TIMEOUT)
                     if res_lists.status_code == 200:
                         lists = res_lists.json().get("lists", [])
                         for lst in lists:
                             print(f"        -> Lista: [{lst.get('id')}] {lst.get('name')}")
                     
                     # Listar pastas e suas listas
-                    res_folders = requests.get(f"{CLICKUP_BASE_URL}/space/{space_id}/folder?archived=false", headers=headers)
+                    res_folders = requests.get(f"{CLICKUP_BASE_URL}/space/{space_id}/folder?archived=false", headers=headers, timeout=REQUEST_TIMEOUT)
                     if res_folders.status_code == 200:
                         folders = res_folders.json().get("folders", [])
                         for fld in folders:
@@ -112,7 +113,7 @@ def import_csv(args):
     print(f"Importando backlog de '{csv_path}' para a Lista ClickUp ID: {list_id}...")
 
     # Primeiro, verificar status válidos da lista
-    list_info = requests.get(f"{CLICKUP_BASE_URL}/list/{list_id}", headers=headers)
+    list_info = requests.get(f"{CLICKUP_BASE_URL}/list/{list_id}", headers=headers, timeout=REQUEST_TIMEOUT)
     available_statuses = []
     if list_info.status_code == 200:
         statuses = list_info.json().get("statuses", [])
@@ -162,7 +163,7 @@ def import_csv(args):
             if mapped_status:
                 payload["status"] = mapped_status
 
-            resp = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=payload)
+            resp = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
             if resp.status_code in [200, 201]:
                 task_data = resp.json()
                 print(f" [OK] Criada: [{sprint}] {tarefa} -> ID: {task_data.get('id')}")
@@ -193,7 +194,7 @@ def create_task(args):
     if args.parent:
         payload["parent"] = args.parent
 
-    resp = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=payload)
+    resp = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
     if resp.status_code in [200, 201]:
         data = resp.json()
         print("[OK] Tarefa criada com sucesso!")
@@ -209,7 +210,7 @@ def create_task(args):
 def update_status(args):
     headers = get_headers(args.api_key)
     payload = {"status": args.status}
-    resp = requests.put(f"{CLICKUP_BASE_URL}/task/{args.task_id}", headers=headers, json=payload)
+    resp = requests.put(f"{CLICKUP_BASE_URL}/task/{args.task_id}", headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
     if resp.status_code in [200, 201]:
         print(f"[OK] Status da tarefa {args.task_id} atualizado para '{args.status}'")
     else:
@@ -248,7 +249,7 @@ def sync_spec(args):
         "tags": ["sdd-spec", "epic"]
     }
     
-    resp_parent = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=parent_payload)
+    resp_parent = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=parent_payload, timeout=REQUEST_TIMEOUT)
     if resp_parent.status_code not in [200, 201]:
         print(f"Erro ao criar tarefa principal da spec: {resp_parent.text}", file=sys.stderr)
         sys.exit(1)
@@ -269,7 +270,7 @@ def sync_spec(args):
             "parent": parent_id,
             "tags": ["subtask", "tdd"]
         }
-        r_sub = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=sub_payload)
+        r_sub = requests.post(f"{CLICKUP_BASE_URL}/list/{list_id}/task", headers=headers, json=sub_payload, timeout=REQUEST_TIMEOUT)
         if r_sub.status_code in [200, 201]:
             print(f"   - Subtarefa criada: {subtask_name.strip()}")
 
