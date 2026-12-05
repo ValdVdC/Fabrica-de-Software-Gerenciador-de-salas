@@ -238,4 +238,46 @@ describe('SecretariaService', () => {
     expect(req.request.params.get('q')).toBe('alg');
     req.flush([]);
   });
+
+  it('atualiza turma via PATCH e envia skip/limit na paginacao', () => {
+    service.listarTurmas(undefined, 2, undefined, 20, 21).subscribe();
+    const listReq = httpMock.expectOne(
+      (r) =>
+        r.url === '/api/v1/turmas' &&
+        r.params.get('campus_id') === '2' &&
+        r.params.get('skip') === '20' &&
+        r.params.get('limit') === '21',
+    );
+    listReq.flush([
+      {
+        id: 10,
+        disciplina_id: 1,
+        professor_id: null,
+        periodo_letivo: '2026.1',
+        turno_preferido: 'matutino',
+        num_matriculados: 2,
+      },
+    ]);
+
+    service.atualizarTurma(10, { professor_id: 5, turno_preferido: 'noturno' }).subscribe();
+    const patchReq = httpMock.expectOne('/api/v1/turmas/10');
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body).toEqual({ professor_id: 5, turno_preferido: 'noturno' });
+    patchReq.flush({
+      id: 10,
+      disciplina_id: 1,
+      professor_id: 5,
+      periodo_letivo: '2026.1',
+      turno_preferido: 'noturno',
+      num_matriculados: 2,
+    });
+
+    const atualizada = service.turmas().find((t) => t.id === 10);
+    expect(atualizada?.professor_id).toBe(5);
+    expect(atualizada?.turno_preferido).toBe('noturno');
+    expect(() => service.atualizarTurma(0, { professor_id: 1 })).toThrow();
+    expect(() => service.atualizarTurma(10, { professor_id: -1 })).toThrow();
+    expect(() => service.listarCursos(2, -1, 20)).toThrow();
+    expect(() => service.listarCursos(2, 0, 0)).toThrow();
+  });
 });

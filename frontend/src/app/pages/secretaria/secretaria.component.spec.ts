@@ -7,6 +7,7 @@ import {
   Turma,
   Matricula,
 } from '../../services/secretaria.service';
+import { AdminService, UsuarioRead } from '../../services/admin.service';
 import { AuthService, UserSummary } from '../../services/auth.service';
 import { of, throwError } from 'rxjs';
 import { signal, computed } from '@angular/core';
@@ -15,6 +16,7 @@ describe('SecretariaComponent', () => {
   let component: SecretariaComponent;
   let fixture: ComponentFixture<SecretariaComponent>;
   let secretariaServiceSpy: jasmine.SpyObj<SecretariaService>;
+  let adminServiceSpy: jasmine.SpyObj<AdminService>;
   let authServiceSpy: jasmine.SpyObj<AuthService>;
 
   // prettier-ignore
@@ -22,9 +24,14 @@ describe('SecretariaComponent', () => {
   // prettier-ignore
   const mockDisciplinas = signal<Disciplina[]>([{ id: 10, curso_id: 1, nome: 'Algoritmos', codigo: 'ALG1', carga_horaria: 60 }]);
   // prettier-ignore
-  const mockTurmas = signal<Turma[]>([{ id: 100, disciplina_id: 10, professor_id: null, periodo_letivo: '2026.1', turno_preferido: 'matutino', num_matriculados: 1 }]);
+  const mockTurmas = signal<Turma[]>([{ id: 100, disciplina_id: 10, professor_id: 3, periodo_letivo: '2026.1', turno_preferido: 'matutino', num_matriculados: 1 }]);
   // prettier-ignore
   const mockMatriculas = signal<Matricula[]>([{ id: 50, aluno_id: 5, turma_id: 100, data_matricula: '2026-09-09', status: 'ativa' }]);
+  // prettier-ignore
+  const mockUsuarios = signal<UsuarioRead[]>([
+    { id: 3, campus_id: 2, nome: 'Prof. Carlos Silva', email: 'carlos@sigaas.edu', perfil: 'professor', ativo: true },
+    { id: 5, campus_id: 2, nome: 'Ana Souza', email: 'ana@sigaas.edu', perfil: 'aluno', ativo: true },
+  ]);
   // prettier-ignore
   const mockCurrentUser = signal<UserSummary | null>({ id: 1, nome: 'Secretaria Geral', email: 'sec@sigaas.edu', perfil: 'secretaria', campus_id: 2 });
   // prettier-ignore
@@ -36,11 +43,15 @@ describe('SecretariaComponent', () => {
     mockCurrentUser.set({ id: 1, nome: 'Secretaria Geral', email: 'sec@sigaas.edu', perfil: 'secretaria', campus_id: 2 });
     secretariaServiceSpy = jasmine.createSpyObj('SecretariaService', [
       'listarCursos', 'criarCurso', 'listarDisciplinas', 'criarDisciplina',
-      'listarTurmas', 'criarTurma', 'listarMatriculas', 'matricularAluno', 'cancelarMatricula', 'limparErro',
+      'listarTurmas', 'criarTurma', 'atualizarTurma', 'listarMatriculas',
+      'matricularAluno', 'cancelarMatricula', 'limparErro',
     ], {
       cursos: mockCursos.asReadonly(), disciplinas: mockDisciplinas.asReadonly(),
       turmas: mockTurmas.asReadonly(), matriculas: mockMatriculas.asReadonly(),
       errorMessage: mockError.asReadonly(), isLoading: mockLoading.asReadonly(),
+    });
+    adminServiceSpy = jasmine.createSpyObj('AdminService', ['listarUsuarios'], {
+      usuarios: mockUsuarios.asReadonly(),
     });
     authServiceSpy = jasmine.createSpyObj('AuthService', [], {
       currentUser: mockCurrentUser.asReadonly(),
@@ -50,11 +61,13 @@ describe('SecretariaComponent', () => {
     secretariaServiceSpy.listarDisciplinas.and.returnValue(of(mockDisciplinas()));
     secretariaServiceSpy.listarTurmas.and.returnValue(of(mockTurmas()));
     secretariaServiceSpy.listarMatriculas.and.returnValue(of(mockMatriculas()));
+    adminServiceSpy.listarUsuarios.and.returnValue(of(mockUsuarios()));
 
     await TestBed.configureTestingModule({
       imports: [SecretariaComponent],
       providers: [
         { provide: SecretariaService, useValue: secretariaServiceSpy },
+        { provide: AdminService, useValue: adminServiceSpy },
         { provide: AuthService, useValue: authServiceSpy },
       ],
     }).compileComponents();
@@ -64,15 +77,18 @@ describe('SecretariaComponent', () => {
   });
 
   // prettier-ignore
-  it('deve inicializar com dados carregados e campus do usuario autenticado', () => {
+  it('deve inicializar com dados paginados (limit+1), usuarios do campus e nomes resolvidos', () => {
     expect(component).toBeTruthy();
     expect(component.campusId).toBe(2);
-    expect(secretariaServiceSpy.listarCursos).toHaveBeenCalledWith(2);
-    expect(secretariaServiceSpy.listarDisciplinas).toHaveBeenCalledWith(undefined, 2);
-    expect(secretariaServiceSpy.listarTurmas).toHaveBeenCalledWith(undefined, 2);
-    expect(secretariaServiceSpy.listarMatriculas).toHaveBeenCalled();
-    expect(component.abaAtiva()).toBe('cursos');
-    expect(component.totalCursos() && component.totalDisciplinas() && component.totalTurmas() && component.totalMatriculas()).toBe(1);
+    expect(secretariaServiceSpy.listarCursos).toHaveBeenCalledWith(2, 0, 21);
+    expect(secretariaServiceSpy.listarDisciplinas).toHaveBeenCalledWith(undefined, 2, 0, 21);
+    expect(secretariaServiceSpy.listarTurmas).toHaveBeenCalledWith(undefined, 2, '', 0, 21);
+    expect(secretariaServiceSpy.listarMatriculas).toHaveBeenCalledWith(undefined, 0, 21);
+    expect(adminServiceSpy.listarUsuarios).toHaveBeenCalledWith(2, undefined, 0, 100);
+    expect(component.professoresOpcoes().some((o) => o.rotulo === 'Prof. Carlos Silva')).toBeTrue();
+    expect(component.alunosOpcoes().some((o) => o.rotulo.includes('Ana Souza'))).toBeTrue();
+    expect(component.nomeUsuario(3, 'Prof.')).toBe('Prof. Carlos Silva');
+    expect(component.nomeDisciplina(10)).toBe('Algoritmos (ALG1)');
   });
 
   // prettier-ignore
@@ -99,12 +115,15 @@ describe('SecretariaComponent', () => {
   });
 
   // prettier-ignore
-  it('deve submeter criacao de curso e limpar formulario', () => {
+  it('deve abrir modal e submeter criacao de curso fechando o modal', () => {
     secretariaServiceSpy.criarCurso.and.returnValue(of({ id: 2, campus_id: 2, nome: 'Engenharia', codigo: 'ENG' }));
+    component.abrirModal('curso');
+    expect(component.modalAberto()).toBe('curso');
     component.formCursoNome = 'Engenharia'; component.formCursoCodigo = 'eng';
     component.cadastrarCurso();
     expect(secretariaServiceSpy.criarCurso).toHaveBeenCalledWith({ campus_id: 2, nome: 'Engenharia', codigo: 'ENG' });
     expect(component.formCursoNome === '' && component.formCursoCodigo === '').toBeTrue();
+    expect(component.modalAberto()).toBeNull();
     expect(component.mensagemSucesso()).toContain('Curso');
   });
 
@@ -118,21 +137,32 @@ describe('SecretariaComponent', () => {
   });
 
   // prettier-ignore
-  it('deve submeter criacao de turma e tratar professor id valido ou nulo', () => {
+  it('deve criar e editar turma via modal com atualizarTurma (PATCH)', () => {
     secretariaServiceSpy.criarTurma.and.returnValue(of({ id: 101, disciplina_id: 10, professor_id: null, periodo_letivo: '2026.1', turno_preferido: 'noturno', num_matriculados: 0 }));
     component.formTurmaDiscId = 10; component.formTurmaPeriodo = '2026.1'; component.formTurmaTurno = 'noturno';
     component.cadastrarTurma();
     expect(secretariaServiceSpy.criarTurma).toHaveBeenCalledWith({ disciplina_id: 10, professor_id: null, periodo_letivo: '2026.1', turno_preferido: 'noturno' });
-    expect(component.mensagemSucesso()).toContain('Turma');
+    expect(component.mensagemSucesso()).toContain('Turma #101');
+
+    const turma = mockTurmas()[0];
+    secretariaServiceSpy.atualizarTurma.and.returnValue(of({ ...turma, professor_id: 3, turno_preferido: 'vespertino' }));
+    component.abrirEdicaoTurma(turma);
+    expect(component.modalAberto()).toBe('turma');
+    expect(component.turmaEmEdicao()?.id).toBe(100);
+    component.formTurmaTurno = 'vespertino';
+    component.atualizarTurma();
+    expect(secretariaServiceSpy.atualizarTurma).toHaveBeenCalledWith(100, { professor_id: 3, turno_preferido: 'vespertino' });
+    expect(component.modalAberto()).toBeNull();
+    expect(component.mensagemSucesso()).toContain('atualizada');
   });
 
   // prettier-ignore
-  it('deve submeter matricula de aluno com id inteiro positivo', () => {
-    secretariaServiceSpy.matricularAluno.and.returnValue(of({ id: 51, aluno_id: 7, turma_id: 100, data_matricula: '2026-09-09', status: 'ativa' }));
-    component.formMatAlunoId = 7; component.formMatTurmaId = 100;
+  it('deve submeter matricula de aluno com nome resolvido na confirmacao', () => {
+    secretariaServiceSpy.matricularAluno.and.returnValue(of({ id: 51, aluno_id: 5, turma_id: 100, data_matricula: '2026-09-09', status: 'ativa' }));
+    component.formMatAlunoId = 5; component.formMatTurmaId = 100;
     component.matricularAluno();
-    expect(secretariaServiceSpy.matricularAluno).toHaveBeenCalledWith({ aluno_id: 7, turma_id: 100 });
-    expect(component.mensagemSucesso()).toContain('Matricula');
+    expect(secretariaServiceSpy.matricularAluno).toHaveBeenCalledWith({ aluno_id: 5, turma_id: 100 });
+    expect(component.mensagemSucesso()).toContain('Ana Souza');
   });
 
   // prettier-ignore
@@ -166,10 +196,10 @@ describe('SecretariaComponent', () => {
     tick(200);
     expect(secretariaServiceSpy.listarTurmas).not.toHaveBeenCalled();
     tick(100);
-    expect(secretariaServiceSpy.listarTurmas).toHaveBeenCalledWith(undefined, 2, '2026');
+    expect(secretariaServiceSpy.listarTurmas).toHaveBeenCalledWith(undefined, 2, '2026', 0, 21);
   }));
 
-  it('deve cancelar matricula ativa na secretaria e exibir feedback visual de confirmacao', () => {
+  it('deve abrir confirm dialog antes de cancelar matricula ativa e confirmar acao', () => {
     const matAtiva = mockMatriculas()[0];
     secretariaServiceSpy.cancelarMatricula.and.returnValue(
       of({ ...matAtiva, status: 'cancelada' }),
@@ -182,12 +212,27 @@ describe('SecretariaComponent', () => {
     ) as HTMLButtonElement;
     expect(btnCancelar).not.toBeNull();
     btnCancelar.click();
+    fixture.detectChanges();
+
+    expect(secretariaServiceSpy.cancelarMatricula).not.toHaveBeenCalled();
+    const btnConfirmar = fixture.nativeElement.querySelector(
+      '[data-testid="confirm-dialog-submit"]',
+    ) as HTMLButtonElement;
+    expect(btnConfirmar).not.toBeNull();
+    btnConfirmar.click();
 
     expect(secretariaServiceSpy.cancelarMatricula).toHaveBeenCalledWith(50);
-    expect(component.mensagemSucesso()).toContain('Matricula #50 cancelada com sucesso.');
+    expect(component.mensagemSucesso()).toContain('Matrícula #50 cancelada com sucesso.');
   });
 
-  it('deve ocultar formularios de escrita e acoes de cancelamento para perfis sem permissao de escrita', () => {
+  it('deve paginar usando limit+1 ao avancar pagina', () => {
+    secretariaServiceSpy.listarCursos.calls.reset();
+    component.irParaPagina('cursos', 1);
+    expect(component.paginas().cursos).toBe(1);
+    expect(secretariaServiceSpy.listarCursos).toHaveBeenCalledWith(2, 20, 21);
+  });
+
+  it('deve ocultar botoes de criacao, edicao e cancelamento para perfis sem permissao de escrita', () => {
     mockCurrentUser.set({
       id: 9,
       nome: 'Prof Consulta',
@@ -196,11 +241,14 @@ describe('SecretariaComponent', () => {
       campus_id: 2,
     });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('form')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="btn-novo-curso"]')).toBeNull();
+
+    component.selecionarAba('turmas');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="btn-editar-turma-100"]')).toBeNull();
 
     component.selecionarAba('matriculas');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('form')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('[data-testid="btn-cancelar-matricula-50"]'),
     ).toBeNull();

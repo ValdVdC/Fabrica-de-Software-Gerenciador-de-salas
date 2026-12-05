@@ -17,6 +17,8 @@ export interface Turma { id: number; disciplina_id: number; professor_id: number
 /* prettier-ignore */
 export interface TurmaCreate { disciplina_id: number; professor_id?: number | null; periodo_letivo: string; turno_preferido: TurnoType; }
 /* prettier-ignore */
+export interface TurmaUpdate { professor_id?: number | null; turno_preferido?: TurnoType; }
+/* prettier-ignore */
 export interface Matricula { id: number; aluno_id: number; turma_id: number; data_matricula: string; status: string; }
 /* prettier-ignore */
 export interface MatriculaCreate { aluno_id: number; turma_id: number; }
@@ -45,6 +47,8 @@ export class SecretariaService {
   private buildParams(
     entries: [string, number | undefined, string][],
     q?: string,
+    skip?: number,
+    limit?: number,
   ): HttpParams | undefined {
     let p = new HttpParams();
     for (const [key, val, label] of entries) {
@@ -54,6 +58,14 @@ export class SecretariaService {
       }
     }
     if (q?.trim()) p = p.set('q', q.trim());
+    if (skip !== undefined) {
+      if (!Number.isInteger(skip) || skip < 0) throw new Error('Parametro skip invalido');
+      p = p.set('skip', String(skip));
+    }
+    if (limit !== undefined) {
+      if (!Number.isInteger(limit) || limit <= 0) throw new Error('Parametro limit invalido');
+      p = p.set('limit', String(limit));
+    }
     return p.keys().length ? p : undefined;
   }
 
@@ -65,10 +77,10 @@ export class SecretariaService {
     return this.executar(this.http.get<T>(url, { params }), onSucesso);
   }
 
-  listarCursos(campusId?: number): Observable<Curso[]> {
+  listarCursos(campusId?: number, skip?: number, limit?: number): Observable<Curso[]> {
     return this.reqGet(
       '/api/v1/cursos',
-      this.buildParams([['campus_id', campusId, 'campus']]),
+      this.buildParams([['campus_id', campusId, 'campus']], undefined, skip, limit),
       (d) => this._cursos.set(d),
     );
   }
@@ -82,11 +94,21 @@ export class SecretariaService {
     );
   }
 
-  listarDisciplinas(cursoId?: number, campusId?: number): Observable<Disciplina[]> {
-    const p = this.buildParams([
-      ['curso_id', cursoId, 'curso'],
-      ['campus_id', campusId, 'campus'],
-    ]);
+  listarDisciplinas(
+    cursoId?: number,
+    campusId?: number,
+    skip?: number,
+    limit?: number,
+  ): Observable<Disciplina[]> {
+    const p = this.buildParams(
+      [
+        ['curso_id', cursoId, 'curso'],
+        ['campus_id', campusId, 'campus'],
+      ],
+      undefined,
+      skip,
+      limit,
+    );
     return this.reqGet('/api/v1/disciplinas', p, (d) => this._disciplinas.set(d));
   }
 
@@ -100,13 +122,21 @@ export class SecretariaService {
     );
   }
 
-  listarTurmas(disciplinaId?: number, campusId?: number, q?: string): Observable<Turma[]> {
+  listarTurmas(
+    disciplinaId?: number,
+    campusId?: number,
+    q?: string,
+    skip?: number,
+    limit?: number,
+  ): Observable<Turma[]> {
     const p = this.buildParams(
       [
         ['disciplina_id', disciplinaId, 'disciplina'],
         ['campus_id', campusId, 'campus'],
       ],
       q,
+      skip,
+      limit,
     );
     return this.reqGet('/api/v1/turmas', p, (d) => this._turmas.set(d));
   }
@@ -128,10 +158,20 @@ export class SecretariaService {
     );
   }
 
-  listarMatriculas(turmaId?: number): Observable<Matricula[]> {
+  atualizarTurma(turmaId: number, payload: TurmaUpdate): Observable<Turma> {
+    this.validarId(turmaId, 'Identificador de turma invalido');
+    if (payload?.professor_id !== undefined && payload.professor_id !== null) {
+      this.validarId(payload.professor_id, 'Identificador de professor invalido');
+    }
+    return this.executar(this.http.patch<Turma>(`/api/v1/turmas/${turmaId}`, payload), (res) =>
+      this._turmas.update((l) => l.map((t) => (t.id === res.id ? res : t))),
+    );
+  }
+
+  listarMatriculas(turmaId?: number, skip?: number, limit?: number): Observable<Matricula[]> {
     return this.reqGet(
       '/api/v1/matriculas',
-      this.buildParams([['turma_id', turmaId, 'turma']]),
+      this.buildParams([['turma_id', turmaId, 'turma']], undefined, skip, limit),
       (d) => this._matriculas.set(d),
     );
   }
