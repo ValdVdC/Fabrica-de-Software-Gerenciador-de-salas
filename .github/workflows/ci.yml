@@ -4,17 +4,13 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - ".gitignore"
+      - staging
+      - develop
   pull_request:
     branches:
       - main
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - ".gitignore"
+      - staging
+      - develop
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -49,7 +45,7 @@ jobs:
       - name: Validar Tamanho do PR
         if: github.event_name == 'pull_request'
         run: |
-          python scripts/check_pr_size.py origin/${{ github.base_ref }} 1200
+          python scripts/check_pr_size.py origin/${{ github.base_ref }} 400
 
       - name: Validar Sintaxe dos Scripts
         run: |
@@ -58,12 +54,12 @@ jobs:
       - name: Analise Estatica e Linter do Backend (Ruff)
         run: |
           pip install ruff
-          ruff check backend/ scripts/ || true
+          ruff check backend/ scripts/
 
       - name: Auditoria de Seguranca do Backend (Bandit)
         run: |
           pip install bandit
-          bandit -r backend/app -ll -ii || true
+          bandit -r backend/app -ll -ii
 
       - name: Validar Formatacao do Frontend (Prettier Check)
         run: |
@@ -193,14 +189,18 @@ jobs:
         run: |
           echo "Aguardando containers ficarem prontos..."
           for i in {1..30}; do
-            if docker compose ps | grep -q "healthy"; then
-              echo "PostgreSQL esta saudavel!"
+            if docker compose ps | grep -q "healthy" && curl -fsS http://localhost:8000/health >/dev/null 2>&1; then
+              echo "PostgreSQL e Backend estao prontos!"
               break
             fi
             sleep 2
           done
-          sleep 5
           docker compose ps
+
+      - name: Aplicar Migrations e Seed no Banco
+        run: |
+          docker compose exec -T backend alembic upgrade head
+          docker compose exec -T backend python /scripts/seed_db.py
 
       - name: Executar Smoke Test nos Endpoints HTTP
         run: |
@@ -214,6 +214,24 @@ jobs:
           curl -f -s http://localhost:4200 | grep -i "<html" || exit 1
           echo "Testando Proxy Reverso Nginx -> Backend..."
           curl -f -s http://localhost:4200/api/v1/motor/status | grep -i "online" || exit 1
+
+      - name: Executar Suite API Postman via Newman
+        run: |
+          mkdir -p reports
+          npx --yes newman run docs/postman/sigaas-devops.postman_collection.json \
+            -e docs/postman/sigaas-local.postman_environment.json \
+            --reporters cli,junit \
+            --reporter-junit-export reports/newman-junit.xml \
+            --timeout-request 10000 \
+            --bail
+
+      - name: Publicar Relatorio Newman (JUnit)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-junit-report
+          path: reports/newman-junit.xml
+          if-no-files-found: warn
 
       - name: Desmontar Ecossistema
         if: always()
