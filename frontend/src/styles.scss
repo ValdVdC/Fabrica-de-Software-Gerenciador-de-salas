@@ -2363,3 +2363,280 @@ td.empty-msg {
   flex: 1 1 240px;
   max-width: 320px;
 }
+
+/* PR 9: Grade Horaria M1-N4, Drawer, Aluno/Professor, Relatorios e Historico */
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.matriculas-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.section-header h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--slate-900);
+}
+
+.section-header p {
+  margin: var(--space-1) 0 0;
+  font-size: 0.875rem;
+  color: var(--slate-600);
+}
+
+.btn-sm {
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.8125rem;
+}
+
+.filter-row-end {
+  align-items: flex-end;
+}
+
+.filter-select-sm {
+  min-width: 170px;
+  max-width: 220px;
+  flex: 1 1 170px;
+}
+
+.filter-input-sm {
+  max-width: 130px;
+}
+
+.grade-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.grade-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--slate-200);
+  padding-bottom: var(--space-3);
+}
+
+.grade-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--slate-900);
+}
+
+.grade-header .desc {
+  margin: var(--space-1) 0 0;
+  font-size: 0.875rem;
+  color: var(--slate-600);
+}
+
+.metrics-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  background: #ffffff;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 6px;
+  border: 1px solid var(--slate-200);
+}
+
+.metric-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-label {
+  font-size: 0.75rem;
+  color: var(--slate-600);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metric-value {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--slate-900);
+}
+
+.btn-retry {
+  background: var(--rose-800);
+  color: #ffffff;
+  border: none;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-retry:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.loading-box {
+  background: #ffffff;
+  border: 1px dashed var(--slate-300);
+  padding: var(--space-8);
+  text-align: center;
+  border-radius: 6px;
+  color: var(--slate-600);
+  font-size: 0.875rem;
+}
+
+.grade-matrix-wrap {
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  border-radius: 6px;
+  overflow-x: auto;
+  max-height: 75vh;
+}
+
+.grade-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  min-width: 760px;
+}
+
+.grade-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--slate-900);
+  color: #ffffff;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 1px solid var(--slate-700);
+}
+
+.grade-matrix tbody td,
+.grade-slot-header {
+  border-bottom: 1px solid var(--slate-200);
+  border-right: 1px solid var(--slate-100);
+  padding: var(--space-2);
+  vertical-align: top;
+}
+
+.grade-slot-col,
+.grade-slot-header {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--slate-50);
+  min-width: 108px;
+  text-align: left;
+}
+
+.grade-matrix thead th.grade-slot-col {
+  z-index: 3;
+  background: var(--slate-900);
+}
+
+.grade-slot-code {
+  display: block;
+  font-weight: 700;
+  color: var(--slate-900);
+}
+
+.grade-slot-time {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--slate-600);
+}
+
+.aula-card {
+  width: 100%;
+  text-align: left;
+  background: var(--navy-50);
+  border: 1px solid var(--navy-200);
+  border-radius: 4px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  color: var(--slate-900);
+}
+
+.aula-card:hover {
+  border-color: var(--navy-500);
+  background: #ffffff;
+}
+
+.aula-card:focus-visible {
+  outline: 2px solid var(--navy-500);
+  outline-offset: 1px;
+}
+
+.aula-codigo {
+  font-size: 0.8125rem;
+  color: var(--navy-600);
+}
+
+.disciplina-nome {
+  color: var(--slate-700);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 165px;
+}
+
+.badge-sala {
+  display: inline-block;
+  align-self: flex-start;
+  background: #ffffff;
+  border: 1px solid var(--navy-200);
+  color: var(--navy-600);
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+  font-size: 0.7rem;
+}
+
+.aula-detalhe {
+  font-size: 0.7rem;
+  color: var(--slate-600);
+}
+
+.sem-aula {
+  color: var(--slate-500);
+  font-size: 0.75rem;
+}
+
+.drawer-dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.drawer-dl-row dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-600);
+  margin-bottom: var(--space-1);
+}
+
+.drawer-dl-row dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--slate-900);
+}

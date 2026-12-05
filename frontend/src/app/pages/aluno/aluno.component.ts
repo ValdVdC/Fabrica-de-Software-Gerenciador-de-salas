@@ -1,72 +1,92 @@
-import { Component, OnInit, inject, signal, DestroyRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, DestroyRef } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LucideAngularModule, X } from 'lucide-angular';
 import { GradeHorariaComponent } from '../grade-horaria/grade-horaria.component';
 import { SecretariaService, Matricula } from '../../services/secretaria.service';
 import { HorarioService } from '../../services/horario.service';
+import { ConfirmDialogComponent } from '../../shared/ui/confirm-dialog/confirm-dialog.component';
+import { StatusBadgeComponent } from '../../shared/ui/status-badge/status-badge.component';
+import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
+import {
+  PaginationComponent,
+  paginarLimitPlusOne,
+} from '../../shared/ui/pagination/pagination.component';
 
 @Component({
   selector: 'app-aluno',
   standalone: true,
-  imports: [GradeHorariaComponent, DatePipe],
+  // prettier-ignore
+  imports: [GradeHorariaComponent, DatePipe, LucideAngularModule, ConfirmDialogComponent, StatusBadgeComponent, EmptyStateComponent, PaginationComponent],
   // prettier-ignore
   template: `
-    <div class="aluno-wrapper">
-      <app-grade-horaria titulo="Painel do Discente" subtitulo="Grade horaria semanal individual e localizacao de salas" perfil="aluno" />
-      <section class="matriculas-section" aria-label="Minhas Matriculas">
-        <header class="section-header"><h3>Minhas Matriculas</h3><p>Acompanhamento de vinculos discentes e cancelamento de matricula ativa.</p></header>
+    <div class="page-stack">
+      <app-grade-horaria titulo="Painel do Discente" subtitulo="Grade horária semanal individual e localização de salas" perfil="aluno" />
+      <section class="matriculas-section" aria-label="Minhas Matrículas">
+        <header class="section-header"><h3>Minhas Matrículas</h3><p>Acompanhamento de vínculos discentes e cancelamento de matrícula ativa.</p></header>
         @if (secretariaService.errorMessage(); as erro) { <div class="alert alert-error" role="alert">{{ erro }}</div> }
         @if (mensagemSucesso(); as msg) { <div class="alert alert-success" role="status">{{ msg }}</div> }
-        <div class="table-card"><table class="data-table">
-          <thead><tr><th>ID</th><th>Turma</th><th>Status</th><th>Data</th><th>Acoes</th></tr></thead>
-          <tbody>
-            @for (m of secretariaService.matriculas(); track m.id) {
-              <tr>
-                <td class="tabular-nums">#{{ m.id }}</td><td class="tabular-nums font-bold">Turma #{{ m.turma_id }}</td>
-                <td><span class="badge" [class.badge-success]="m.status === 'ativa'" [class.badge-danger]="m.status === 'cancelada'">{{ m.status }}</span></td>
-                <td class="tabular-nums">{{ m.data_matricula | date:'shortDate' }}</td>
-                <td>@if (m.status === 'ativa') { <button type="button" [attr.data-testid]="'btn-aluno-cancelar-matricula-' + m.id" class="btn-danger-sm" [disabled]="secretariaService.isLoading()" (click)="cancelarMatricula(m)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Cancelar Matricula</button> } @else { <span>-</span> }</td>
-              </tr>
-            } @empty { <tr><td colspan="5" class="empty-msg">Nenhuma matricula vinculada ao discente.</td></tr> }
-          </tbody>
-        </table></div>
+        @if (!secretariaService.isLoading() && matriculasPaginadas().itens.length === 0) {
+          <sigaas-empty-state icone="file" titulo="Nenhuma matrícula encontrada" descricao="Nenhuma matrícula vinculada ao discente." />
+        } @else {
+          <div class="table-card"><table class="data-table"><thead><tr><th scope="col">Matrícula</th><th scope="col">Disciplina / Turma</th><th scope="col">Status</th><th scope="col">Data</th><th scope="col">Ações</th></tr></thead><tbody>
+            @for (m of matriculasPaginadas().itens; track m.id) {
+              <tr><td class="tabular-nums">#{{ m.id }}</td><td class="font-bold">{{ nomeTurma(m.turma_id) }}</td><td><sigaas-status-badge [variante]="m.status === 'ativa' ? 'success' : 'danger'" [icone]="m.status === 'ativa' ? 'check' : 'alert'" [texto]="m.status" /></td><td class="tabular-nums">{{ m.data_matricula | date:'shortDate' }}</td><td>@if (m.status === 'ativa') { <button type="button" [attr.data-testid]="'btn-aluno-cancelar-matricula-' + m.id" class="btn-outline-danger btn-sm" [disabled]="secretariaService.isLoading()" (click)="solicitarCancelamento(m)"><lucide-angular [img]="closeIcon" [size]="14" aria-hidden="true" /> Cancelar Matrícula</button> } @else { <span>—</span> }</td></tr>
+            }
+          </tbody></table></div>
+          <sigaas-pagination [paginaAtual]="pagina()" [pageSize]="pageSize" [temProxima]="matriculasPaginadas().temProxima" [carregando]="secretariaService.isLoading()" [totalExibido]="matriculasPaginadas().itens.length" (paginaAlterada)="irParaPagina($event)" />
+        }
       </section>
+      <sigaas-confirm-dialog [aberto]="!!matriculaParaCancelar()" titulo="Cancelar matrícula" mensagem="Deseja confirmar o cancelamento desta matrícula? A vaga será liberada imediatamente." [detalheObjeto]="matriculaParaCancelar() ? nomeTurma(matriculaParaCancelar()!.turma_id) : undefined" rotuloConfirmar="Cancelar Matrícula" variante="danger" [ocupado]="secretariaService.isLoading()" (confirmado)="confirmarCancelamento()" (cancelado)="matriculaParaCancelar.set(null)" />
     </div>
   `,
-  // prettier-ignore
-  styles: [`
-    .aluno-wrapper { display: flex; flex-direction: column; gap: 1.5rem; } .matriculas-section { display: flex; flex-direction: column; gap: 0.75rem; }
-    .section-header h3 { margin: 0; font-size: 1.125rem; font-weight: 700; color: #0f172a; } .section-header p { margin: 0.15rem 0 0; font-size: 0.8125rem; color: #64748b; }
-    .alert { padding: 0.75rem; border-radius: 4px; font-size: 0.8125rem; } .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; } .alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
-    .table-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1rem; } .data-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
-    .data-table th, .data-table td { padding: 0.75rem; border-bottom: 1px solid #f1f5f9; color: #334155; } .data-table th { background: #f8fafc; border-bottom-color: #e2e8f0; color: #475569; font-weight: 600; }
-    .font-bold { font-weight: 600; color: #0f172a; } .tabular-nums { font-variant-numeric: tabular-nums; }
-    .badge { display: inline-block; padding: 0.125rem 0.375rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500; background: #f1f5f9; color: #334155; text-transform: uppercase; } .badge-success { background: #dcfce7; color: #15803d; } .badge-danger { background: #fee2e2; color: #b91c1c; }
-    .btn-danger-sm { display: inline-flex; align-items: center; gap: 0.25rem; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 500; cursor: pointer; } .btn-danger-sm:disabled { opacity: 0.5; cursor: not-allowed; }
-    .empty-msg { text-align: center; color: #94a3b8; padding: 1.5rem 1rem; }
-  `],
 })
 export class AlunoComponent implements OnInit {
+  // prettier-ignore
   readonly secretariaService = inject(SecretariaService);
   private readonly horarioService = inject(HorarioService);
   private readonly destroyRef = inject(DestroyRef);
+  // prettier-ignore
+  readonly closeIcon = X;
+  readonly pageSize = 20;
+  readonly pagina = signal(0);
   readonly mensagemSucesso = signal<string | null>(null);
+  readonly matriculaParaCancelar = signal<Matricula | null>(null);
+
+  // prettier-ignore
+  readonly disciplinasMap = computed(() => new Map((this.secretariaService.disciplinas?.() ?? []).map((d) => [d.id, d])));
+  // prettier-ignore
+  readonly turmasMap = computed(() => new Map((this.secretariaService.turmas?.() ?? []).map((t) => [t.id, t])));
+  // prettier-ignore
+  readonly matriculasPaginadas = computed(() => paginarLimitPlusOne(this.secretariaService.matriculas(), this.pageSize));
 
   // prettier-ignore
   ngOnInit(): void {
-    this.secretariaService.listarMatriculas().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
+    this.secretariaService.listarDisciplinas?.(undefined, undefined, 0, 100).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
+    this.secretariaService.listarTurmas?.(undefined, undefined, undefined, 0, 100).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
+    this.carregarMatriculas();
   }
-
   // prettier-ignore
-  cancelarMatricula(m: Matricula): void {
-    if (m.status !== 'ativa' || this.secretariaService.isLoading()) return;
+  irParaPagina(p: number): void { this.pagina.set(Math.max(0, p)); this.carregarMatriculas(); }
+  // prettier-ignore
+  nomeTurma(turmaId: number): string {
+    const t = this.turmasMap().get(turmaId);
+    if (t) { const d = this.disciplinasMap().get(t.disciplina_id); return d ? `${d.codigo} - ${d.nome} (${t.periodo_letivo})` : `Turma ${t.periodo_letivo}`; }
+    const h = this.horarioService.horarios().find((item) => item.turma_id === turmaId);
+    return h ? `${h.disciplina_codigo} - ${h.disciplina_nome}` : `Turma #${turmaId}`;
+  }
+  // prettier-ignore
+  solicitarCancelamento(m: Matricula): void { if (m.status === 'ativa' && !this.secretariaService.isLoading()) this.matriculaParaCancelar.set(m); }
+  // prettier-ignore
+  confirmarCancelamento(): void {
+    const m = this.matriculaParaCancelar();
+    if (!m || m.status !== 'ativa' || this.secretariaService.isLoading()) return;
     this.secretariaService.limparErro(); this.mensagemSucesso.set(null);
     this.secretariaService.cancelarMatricula(m.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.mensagemSucesso.set(`Matricula #${m.id} cancelada com sucesso.`);
-        this.horarioService.carregarMeusHorarios().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
-      },
-      error: () => {},
+      next: () => { this.matriculaParaCancelar.set(null); this.mensagemSucesso.set(`Matrícula #${m.id} cancelada com sucesso.`); this.horarioService.carregarMeusHorarios().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} }); },
+      error: () => this.matriculaParaCancelar.set(null),
     });
   }
+  // prettier-ignore
+  private carregarMatriculas(): void { this.secretariaService.listarMatriculas(undefined, this.pagina() * this.pageSize, this.pageSize + 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} }); }
 }

@@ -7,6 +7,7 @@ import { signal } from '@angular/core';
 import { ShellComponent } from '../layout/shell/shell.component';
 import { LoginComponent } from './login/login.component';
 import { AlunoComponent } from './aluno/aluno.component';
+import { ProfessorComponent } from './professor/professor.component';
 import { AuthService } from '../services/auth.service';
 import { SecretariaService, Matricula } from '../services/secretaria.service';
 import { HorarioService } from '../services/horario.service';
@@ -193,8 +194,77 @@ describe('AlunoComponent - Cancelamento de Matricula e Feedback Visual', () => {
     btnAtiva.click();
     fixture.detectChanges();
 
+    expect(secretariaSpy.cancelarMatricula).not.toHaveBeenCalled();
+    const btnConfirmar = el.querySelector(
+      '[data-testid="confirm-dialog-submit"]',
+    ) as HTMLButtonElement;
+    expect(btnConfirmar).not.toBeNull();
+    btnConfirmar.click();
+    fixture.detectChanges();
+
     expect(secretariaSpy.cancelarMatricula).toHaveBeenCalledWith(100);
     expect(horarioSpy.carregarMeusHorarios).toHaveBeenCalled();
-    expect(el.textContent).toContain('Matricula #100 cancelada com sucesso.');
+    expect(el.textContent).toContain('Matrícula #100 cancelada com sucesso.');
+  });
+});
+
+describe('ProfessorComponent - Grade e Lista Read-Only de Matriculados', () => {
+  it('deve exibir matriculados com nome da disciplina e turma sem botoes de mutacao', async () => {
+    const secSpy = jasmine.createSpyObj(
+      'SecretariaService',
+      ['listarMatriculas', 'listarTurmas', 'listarDisciplinas'],
+      {
+        matriculas: signal([
+          { id: 1, aluno_id: 22, turma_id: 5, data_matricula: '2026-09-10', status: 'ativa' },
+        ]).asReadonly(),
+        turmas: signal([
+          {
+            id: 5,
+            disciplina_id: 3,
+            professor_id: 2,
+            periodo_letivo: '2026.1',
+            turno_preferido: 'matutino',
+            num_matriculados: 1,
+          },
+        ]).asReadonly(),
+        disciplinas: signal([
+          { id: 3, curso_id: 1, nome: 'Estruturas de Dados', codigo: 'ED01', carga_horaria: 60 },
+        ]).asReadonly(),
+        isLoading: signal(false).asReadonly(),
+        errorMessage: signal<string | null>(null).asReadonly(),
+      },
+    );
+    secSpy.listarMatriculas.and.returnValue(of([]));
+    secSpy.listarTurmas.and.returnValue(of([]));
+    secSpy.listarDisciplinas.and.returnValue(of([]));
+
+    const horSpy = jasmine.createSpyObj(
+      'HorarioService',
+      ['carregarMeusHorarios', 'obterHorariosDoDia'],
+      {
+        horarios: signal([]).asReadonly(),
+        totalAulas: signal(0).asReadonly(),
+        disciplinasDistintas: signal([]).asReadonly(),
+        isLoading: signal(false).asReadonly(),
+        errorMessage: signal<string | null>(null).asReadonly(),
+      },
+    );
+    horSpy.carregarMeusHorarios.and.returnValue(of([]));
+    horSpy.obterHorariosDoDia.and.returnValue([]);
+
+    await TestBed.configureTestingModule({
+      imports: [ProfessorComponent],
+      providers: [
+        { provide: SecretariaService, useValue: secSpy },
+        { provide: HorarioService, useValue: horSpy },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProfessorComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('ED01 - Estruturas de Dados (2026.1)');
+    expect(el.textContent).toContain('Discente #22');
+    expect(el.querySelector('[data-testid^="btn-aluno-cancelar-matricula"]')).toBeNull();
   });
 });

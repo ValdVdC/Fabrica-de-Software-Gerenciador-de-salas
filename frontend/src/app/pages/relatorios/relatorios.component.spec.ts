@@ -8,6 +8,7 @@ import {
   RelatorioRemanejamentoRead,
 } from '../../services/relatorio.service';
 import { AuthService } from '../../services/auth.service';
+import { CampusService } from '../../services/campus.service';
 
 describe('RelatoriosComponent', () => {
   let component: RelatoriosComponent;
@@ -97,6 +98,13 @@ describe('RelatoriosComponent', () => {
       providers: [
         { provide: RelatorioService, useValue: mockRelatorioService },
         { provide: AuthService, useValue: mockAuthService },
+        {
+          provide: CampusService,
+          useValue: {
+            campi: signal([]).asReadonly(),
+            listarCampi: jasmine.createSpy('listarCampi').and.returnValue(of([])),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -173,5 +181,17 @@ describe('RelatoriosComponent', () => {
 
     component.paginaAnterior();
     expect(component.skip()).toBe(0);
+  });
+
+  it('deve corrigir bug off-by-one em temProximaPagina usando limit+1', () => {
+    const base = ocupacaoSig()[0];
+    ocupacaoSig.set(Array.from({ length: 50 }, (_, i) => ({ ...base, sala_id: i + 1 })));
+    fixture.detectChanges();
+    expect(component.temProximaPagina()).toBeFalse();
+
+    ocupacaoSig.set(Array.from({ length: 51 }, (_, i) => ({ ...base, sala_id: i + 1 })));
+    fixture.detectChanges();
+    expect(component.temProximaPagina()).toBeTrue();
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(50);
   });
 });

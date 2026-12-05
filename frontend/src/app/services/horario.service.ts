@@ -23,7 +23,7 @@ export interface HorarioMeu {
 }
 
 /* prettier-ignore */
-export interface HorarioRead { id: number; campus_id: number; turma_id: number; sala_id: number; dia_semana: number; hora_inicio: string; hora_fim: string; status: string; }
+export interface HorarioRead { id: number; campus_id: number; turma_id: number; sala_id: number; dia_semana: number; hora_inicio: string; hora_fim: string; }
 /* prettier-ignore */
 export interface FiltroHorarios { campus_id?: number; dia_semana?: number; turno?: string; sala_id?: number; turma_id?: number; skip?: number; limit?: number; }
 
