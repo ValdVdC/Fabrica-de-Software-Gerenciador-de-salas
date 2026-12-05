@@ -378,7 +378,10 @@ lucide-angular {
 }
 
 /* Formulários e Controles */
-.form-input {
+.form-input,
+.sigaas-select-trigger,
+.sigaas-textarea,
+.sigaas-date-control {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
@@ -1716,4 +1719,316 @@ td.empty-msg {
   cursor: pointer;
   padding: 0.25rem;
   border-radius: var(--radius-sm);
+}
+
+/* Shared Form Controls & Pagination (PR 3) */
+.sigaas-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.sigaas-field-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sigaas-required {
+  color: var(--rose-700);
+}
+
+.sigaas-field-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.sigaas-field-hint {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.sigaas-field-error {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--rose-700);
+}
+
+.sigaas-char-counter {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+
+.sigaas-select-wrapper {
+  position: relative;
+}
+
+.sigaas-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sigaas-select-trigger:disabled {
+  background: var(--surface-subtle);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.sigaas-select-trigger[aria-invalid='true'],
+.sigaas-textarea[aria-invalid='true'],
+.sigaas-date-control[aria-invalid='true'] {
+  border-color: var(--rose-700);
+}
+
+.sigaas-select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sigaas-select-trigger.is-placeholder .sigaas-select-value {
+  color: var(--text-placeholder);
+}
+
+.sigaas-select-dropdown {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: var(--z-dropdown);
+  background: var(--surface-overlay);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-overlay);
+  overflow: hidden;
+}
+
+.sigaas-select-search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.sigaas-select-search-box:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.sigaas-select-search {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.sigaas-select-search::placeholder {
+  color: var(--text-placeholder);
+}
+
+.sigaas-select-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.sigaas-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.sigaas-select-option:hover:not([aria-disabled='true']),
+.sigaas-select-option.is-active {
+  background: var(--surface-subtle);
+}
+
+.sigaas-select-option[aria-selected='true'] {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+  font-weight: 600;
+}
+
+.sigaas-select-option[aria-disabled='true'] {
+  color: var(--text-secondary);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sigaas-select-option-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sigaas-select-empty {
+  padding: var(--space-3);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.sigaas-textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.sigaas-date-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sigaas-date-control {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.sigaas-date-clear {
+  position: absolute;
+  right: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.sigaas-date-clear:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.sigaas-toggle {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+  user-select: none;
+}
+
+.sigaas-toggle.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sigaas-toggle-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.sigaas-toggle-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 1.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--slate-300);
+  transition: background-color 0.15s ease;
+  margin-top: 0.125rem;
+}
+
+.sigaas-toggle-thumb {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  transition: transform 0.15s ease;
+}
+
+.sigaas-toggle-input:checked + .sigaas-toggle-track {
+  background: var(--navy-500);
+}
+
+.sigaas-toggle-input:checked + .sigaas-toggle-track .sigaas-toggle-thumb {
+  transform: translateX(1.125rem);
+}
+
+.sigaas-toggle-input:focus-visible + .sigaas-toggle-track {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sigaas-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.sigaas-toggle-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.sigaas-toggle-desc {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.sigaas-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sigaas-pagination-info {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sigaas-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .sigaas-select-trigger,
+  .sigaas-select-search,
+  .sigaas-textarea,
+  .sigaas-date-control {
+    font-size: 1rem;
+  }
 }
