@@ -1379,3 +1379,341 @@ td.empty-msg {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   Componentes Compartilhados: Overlays, Badges, Empty State e Toasts (PR 2)
+   ========================================================================== */
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: var(--rose-700);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--rose-800);
+}
+
+.btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sigaas-modal-backdrop,
+.sigaas-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-backdrop);
+  display: flex;
+  padding: var(--space-4);
+}
+
+.sigaas-modal-backdrop {
+  z-index: var(--z-modal);
+  align-items: center;
+  justify-content: center;
+}
+
+.sigaas-drawer-backdrop {
+  z-index: var(--z-drawer);
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.sigaas-modal-panel {
+  width: 100%;
+  max-height: calc(100vh - var(--space-8));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-overlay);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-overlay);
+  overflow: hidden;
+}
+
+.sigaas-modal--sm {
+  max-width: 28rem;
+}
+
+.sigaas-modal--md {
+  max-width: 38rem;
+}
+
+.sigaas-modal--lg {
+  max-width: 52rem;
+}
+
+.sigaas-drawer-panel {
+  width: min(100%, 28rem);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-overlay);
+}
+
+.sigaas-overlay-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sigaas-overlay-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.sigaas-drawer-subtitle {
+  margin-top: var(--space-1);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.sigaas-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.sigaas-close:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.sigaas-overlay-body {
+  padding: var(--space-5);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.sigaas-discard-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  background: var(--status-pending-bg);
+  color: var(--status-pending-text);
+  border-bottom: 1px solid var(--status-pending-border);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.sigaas-discard-actions,
+.sigaas-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.sigaas-confirm-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.sigaas-confirm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.sigaas-confirm-icon--danger {
+  background: var(--status-conflict-bg);
+  color: var(--status-conflict-text);
+}
+
+.sigaas-confirm-icon--warning {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-text);
+}
+
+.sigaas-confirm-icon--primary {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+
+.sigaas-confirm-copy {
+  min-width: 0;
+}
+
+.sigaas-confirm-message {
+  margin-top: var(--space-2);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.sigaas-confirm-detail {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sigaas-confirm-actions {
+  padding: var(--space-3) var(--space-5) var(--space-5);
+}
+
+.sigaas-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.625rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sigaas-badge--success {
+  background: var(--status-free-bg);
+  color: var(--status-free-text);
+  border-color: var(--status-free-border);
+}
+
+.sigaas-badge--warning {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-text);
+  border-color: var(--status-pending-border);
+}
+
+.sigaas-badge--danger {
+  background: var(--status-conflict-bg);
+  color: var(--status-conflict-text);
+  border-color: var(--status-conflict-border);
+}
+
+.sigaas-badge--info {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+  border-color: var(--status-info-border);
+}
+
+.sigaas-badge--neutral {
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+
+.sigaas-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-5);
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}
+
+.sigaas-empty-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sigaas-empty-desc {
+  max-width: 42ch;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.sigaas-toast-region {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(24rem, calc(100vw - var(--space-8)));
+}
+
+.sigaas-toast-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-overlay);
+  font-size: 0.875rem;
+  font-weight: 500;
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+}
+
+.sigaas-toast--success {
+  background: var(--status-free-bg);
+  color: var(--status-free-text);
+}
+
+.sigaas-toast--error {
+  background: var(--status-conflict-bg);
+  color: var(--status-conflict-text);
+}
+
+.sigaas-toast--warning {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-text);
+}
+
+.sigaas-toast--info {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+
+.sigaas-toast-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sigaas-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: var(--radius-sm);
+}
