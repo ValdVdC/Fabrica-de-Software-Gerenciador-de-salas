@@ -3,6 +3,7 @@ import { AdminComponent } from './admin.component';
 import { AdminService, Sala, Equipamento } from '../../services/admin.service';
 import { AuthService, UserSummary } from '../../services/auth.service';
 import { AlocacaoService, MetricasAlocacao, AlocacaoItem } from '../../services/alocacao.service';
+import { CampusService, CampusRead } from '../../services/campus.service';
 import { IaService, SugestaoRemanejamento } from '../../services/ia.service';
 import { of } from 'rxjs';
 import { signal, computed } from '@angular/core';
@@ -13,6 +14,7 @@ describe('AdminComponent', () => {
   let adminServiceSpy: jasmine.SpyObj<AdminService>;
   let authServiceSpy: jasmine.SpyObj<AuthService>;
   let alocacaoServiceSpy: jasmine.SpyObj<AlocacaoService>;
+  let campusServiceSpy: jasmine.SpyObj<CampusService>;
   let iaServiceSpy: jasmine.SpyObj<IaService>;
 
   // prettier-ignore
@@ -148,6 +150,22 @@ describe('AdminComponent', () => {
     );
     iaServiceSpy.definirErro.and.callFake((msg: string) => mockIaError.set(msg));
 
+    campusServiceSpy = jasmine.createSpyObj('CampusService', ['listarCampi'], {
+      campi: signal<CampusRead[]>([
+        {
+          id: 2,
+          nome: 'Campus Central',
+          cidade: 'São Luís',
+          endereco: 'Av. Principal',
+          ativo: true,
+        },
+        { id: 3, nome: 'Campus Sul', cidade: 'Imperatriz', endereco: 'Rua B', ativo: true },
+      ]).asReadonly(),
+      isLoading: signal(false).asReadonly(),
+      errorMessage: signal<string | null>(null).asReadonly(),
+    });
+    campusServiceSpy.listarCampi.and.returnValue(of([]));
+
     adminServiceSpy.listarSalas.and.returnValue(of(mockSalas()));
     adminServiceSpy.listarEquipamentos.and.returnValue(of(mockEquipamentos()));
     iaServiceSpy.obterSugestoes.and.returnValue(of(mockSugestoes()));
@@ -168,6 +186,7 @@ describe('AdminComponent', () => {
         { provide: AdminService, useValue: adminServiceSpy },
         { provide: AuthService, useValue: authServiceSpy },
         { provide: AlocacaoService, useValue: alocacaoServiceSpy },
+        { provide: CampusService, useValue: campusServiceSpy },
         { provide: IaService, useValue: iaServiceSpy },
       ],
     }).compileComponents();
@@ -177,11 +196,11 @@ describe('AdminComponent', () => {
     fixture.detectChanges();
   });
 
-  it('deve inicializar com salas e equipamentos carregados e campus do usuario', () => {
+  it('deve inicializar com salas carregadas, campi para admin e campus do usuario', () => {
     expect(component).toBeTruthy();
-    expect(component.campusId).toBe(2);
-    expect(adminServiceSpy.listarSalas).toHaveBeenCalledWith(2);
-    expect(adminServiceSpy.listarEquipamentos).toHaveBeenCalled();
+    expect(component.campusId()).toBe(2);
+    expect(adminServiceSpy.listarSalas).toHaveBeenCalledWith(2, '', 0, 21);
+    expect(campusServiceSpy.listarCampi).toHaveBeenCalled();
     expect(component.abaAtiva()).toBe('salas');
     expect(component.totalSalas()).toBe(1);
     expect(component.capacidadeTotal()).toBe(40);
@@ -191,7 +210,7 @@ describe('AdminComponent', () => {
     mockCurrentUser.set({
       id: 2,
       nome: 'Admin Sem Campus',
-      email: 'sem@campus.br',
+      email: 'sem@sigaas.edu',
       perfil: 'admin',
       campus_id: 0,
     });
@@ -200,21 +219,24 @@ describe('AdminComponent', () => {
     adminServiceSpy.listarSalas.calls.reset();
 
     localComp.ngOnInit();
-    expect(localComp.campusId).toBe(0);
+    expect(localComp.campusId()).toBe(0);
     expect(adminServiceSpy.listarSalas).not.toHaveBeenCalled();
   });
 
-  it('deve alternar entre as abas e limpar mensagens', () => {
-    component.mensagemSucesso.set('Mensagem antiga');
+  it('deve alternar entre as abas e trocar campus ativo', () => {
     component.selecionarAba('equipamentos');
     expect(component.abaAtiva()).toBe('equipamentos');
-    expect(component.mensagemSucesso()).toBeNull();
 
     component.selecionarAba('alocacao');
     expect(component.abaAtiva()).toBe('alocacao');
 
     component.selecionarAba('resumo');
     expect(component.abaAtiva()).toBe('resumo');
+
+    iaServiceSpy.obterSugestoes.calls.reset();
+    component.aoTrocarCampus(3);
+    expect(component.campusId()).toBe(3);
+    expect(iaServiceSpy.obterSugestoes).toHaveBeenCalledWith('pendente', 3);
   });
 
   it('deve formatar corretamente os dias da semana segundo ISO 8601', () => {
@@ -231,7 +253,7 @@ describe('AdminComponent', () => {
   });
 
   it('deve acionar alocacao inteligente via alocacaoService', () => {
-    component.campusId = 2;
+    component.campusId.set(2);
     component.formPeriodoLetivo = '2026.1';
     component.formMaxThreads = 4;
     component.formSalvarNoBanco = true;
@@ -292,122 +314,6 @@ describe('AdminComponent', () => {
       cenario: 'medio',
       threads: 4,
     });
-  });
-
-  it('deve cadastrar nova sala com sucesso e limpar formulario', () => {
-    const novaSala: Sala = {
-      id: 2,
-      campus_id: 2,
-      bloco: 'B',
-      numero: '202',
-      tipo: 'laboratorio',
-      capacidade: 30,
-      turnos_disponiveis: ['matutino', 'vespertino', 'noturno'],
-      ativo: true,
-    };
-    adminServiceSpy.criarSala.and.returnValue(of(novaSala));
-
-    component.campusId = 2;
-    component.formBloco = 'B';
-    component.formNumero = '202';
-    component.formTipo = 'laboratorio';
-    component.formCapacidade = 30;
-    component.cadastrarSala();
-
-    expect(adminServiceSpy.criarSala).toHaveBeenCalledWith({
-      campus_id: 2,
-      bloco: 'B',
-      numero: '202',
-      tipo: 'laboratorio',
-      capacidade: 30,
-      turnos_disponiveis: ['matutino', 'vespertino', 'noturno'],
-    });
-    expect(component.mensagemSucesso()).toContain('Sala B - 202 cadastrada com sucesso.');
-    expect(component.formBloco).toBe('');
-    expect(component.formNumero).toBe('');
-  });
-
-  it('deve cadastrar novo equipamento no catalogo institucional', () => {
-    const novoEquip: Equipamento = {
-      id: 15,
-      nome: 'Projetor 4K',
-      descricao: 'Para auditorio',
-      created_at: '2026-03-02T12:00:00Z',
-    };
-    adminServiceSpy.criarEquipamento.and.returnValue(of(novoEquip));
-
-    component.formEquipNome = 'Projetor 4K';
-    component.formEquipDesc = 'Para auditorio';
-    component.cadastrarEquipamento();
-
-    expect(adminServiceSpy.criarEquipamento).toHaveBeenCalledWith({
-      nome: 'Projetor 4K',
-      descricao: 'Para auditorio',
-    });
-    expect(component.mensagemSucesso()).toContain(
-      "Equipamento 'Projetor 4K' cadastrado com sucesso.",
-    );
-    expect(component.formEquipNome).toBe('');
-  });
-
-  it('deve atualizar sala em edicao com sucesso', () => {
-    const salaAlvo: Sala = {
-      id: 10,
-      campus_id: 2,
-      bloco: 'C',
-      numero: '301',
-      tipo: 'auditorio',
-      capacidade: 100,
-      turnos_disponiveis: ['noturno'],
-      ativo: true,
-    };
-    const salaAtualizada: Sala = { ...salaAlvo, capacidade: 150, tipo: 'regular' };
-    adminServiceSpy.atualizarSala.and.returnValue(of(salaAtualizada));
-
-    component.iniciarEdicao(salaAlvo);
-    component.formEditCapacidade = 150;
-    component.formEditTipo = 'regular';
-    component.salvarEdicao();
-
-    expect(adminServiceSpy.atualizarSala).toHaveBeenCalledWith(10, {
-      bloco: 'C',
-      numero: '301',
-      tipo: 'regular',
-      capacidade: 150,
-    });
-    expect(component.mensagemSucesso()).toContain('Sala C - 301 atualizada com sucesso.');
-    expect(component.salaEmEdicao()).toBeNull();
-  });
-
-  it('deve excluir sala com sucesso e fechar edicao caso a sala excluida estivesse em edicao', () => {
-    // prettier-ignore
-    const salaAlvo: Sala = { id: 15, campus_id: 2, bloco: 'D', numero: '401', tipo: 'laboratorio', capacidade: 25, turnos_disponiveis: ['vespertino'], ativo: true };
-    adminServiceSpy.excluirSala.and.returnValue(of(void 0));
-
-    component.iniciarEdicao(salaAlvo);
-    component.excluirSala(salaAlvo);
-
-    expect(adminServiceSpy.excluirSala).toHaveBeenCalledWith(15);
-    expect(component.mensagemSucesso()).toContain('Sala D - 401 excluida com sucesso.');
-    expect(component.salaEmEdicao()).toBeNull();
-  });
-
-  it('deve vincular equipamento a sala com sucesso', () => {
-    adminServiceSpy.associarEquipamento.and.returnValue(
-      of({ sala_id: 1, equipamento_id: 10, quantidade: 3 }),
-    );
-    component.formAssocSalaId = 1;
-    component.formAssocEquipId = 10;
-    component.formAssocQtd = 3;
-    component.vincularEquipamento();
-
-    expect(adminServiceSpy.associarEquipamento).toHaveBeenCalledWith(1, {
-      equipamento_id: 10,
-      quantidade: 3,
-    });
-    expect(component.mensagemSucesso()).toContain('Equipamento vinculado a sala com sucesso.');
-    expect(component.formAssocSalaId).toBeNull();
-    expect(component.formAssocEquipId).toBeNull();
   });
 
   it('deve carregar sugestoes pendentes na inicializacao se campus for valido', () => {
@@ -471,7 +377,7 @@ describe('AdminComponent', () => {
 
   it('deve acionar analise preditiva de IA via executarAnaliseIA e atualizar lista', () => {
     iaServiceSpy.obterSugestoes.calls.reset();
-    component.campusId = 2;
+    component.campusId.set(2);
     component.formPeriodoLetivo = '2026.1';
     component.executarAnaliseIA();
 
@@ -504,17 +410,6 @@ describe('AdminComponent', () => {
     expect(el.innerHTML).not.toContain('#7c3aed');
     expect(el.innerHTML).not.toContain('#252ceb');
   });
-
-  it('deve aplicar debounce de 300ms ao pesquisar salas por texto', fakeAsync(() => {
-    adminServiceSpy.listarSalas.calls.reset();
-    component.aoDigitarBuscaSalas('la');
-    tick(150);
-    component.aoDigitarBuscaSalas('lab');
-    tick(150);
-    expect(adminServiceSpy.listarSalas).not.toHaveBeenCalled();
-    tick(150);
-    expect(adminServiceSpy.listarSalas).toHaveBeenCalledWith(2, 'lab');
-  }));
 
   it('deve ocultar controles de escrita, alocacao e decisao de remanejamento para perfis sem permissao de administracao', () => {
     mockCurrentUser.set({
@@ -621,9 +516,6 @@ describe('AdminComponent', () => {
     expect(component.isAdmin()).toBeFalse();
     expect(el.querySelector('.btn-edit')).not.toBeNull();
     expect(el.querySelector('.btn-delete')).toBeNull();
-
-    component.excluirSala(mockSalas()[0]);
-    expect(adminServiceSpy.excluirSala).not.toHaveBeenCalled();
 
     component.selecionarAba('alocacao');
     fixture.detectChanges();

@@ -42,6 +42,26 @@ describe('AdminService', () => {
       (r) => r.url === '/api/v1/salas' && r.params.get('campus_id') === '1',
     );
     req.flush(mockSalas);
+
+    service.listarSalas(1, 'A', 20, 21).subscribe((res) => expect(res.length).toBe(1));
+    const reqPag = httpMock.expectOne(
+      (r) =>
+        r.url === '/api/v1/salas' &&
+        r.params.get('campus_id') === '1' &&
+        r.params.get('q') === 'A' &&
+        r.params.get('skip') === '20' &&
+        r.params.get('limit') === '21',
+    );
+    reqPag.flush(mockSalas);
+
+    service.listarEquipamentos(0, 21).subscribe((res) => expect(res.length).toBe(0));
+    const reqEq = httpMock.expectOne(
+      (r) =>
+        r.url === '/api/v1/equipamentos' &&
+        r.params.get('skip') === '0' &&
+        r.params.get('limit') === '21',
+    );
+    reqEq.flush([]);
   });
 
   it('rejeita campusId e salaId invalidos com excecao', () => {

@@ -84,7 +84,6 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
       { id: 202, campus_id: 1, bloco: 'B', numero: '202', tipo: 'regular', capacidade: 30, turnos_disponiveis: ['matutino'], ativo: true },
     ]);
     httpMock.expectOne((r) => r.url === '/api/v1/sugestoes').flush([sugestaoIA]);
-    httpMock.expectOne('/api/v1/equipamentos').flush([]);
     adminFixture.detectChanges();
 
     expect(adminFixture.nativeElement.querySelector('[data-testid="remanejamento-badge"]')?.textContent?.trim()).toBe('1');
@@ -200,15 +199,17 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
     const adminFixture = TestBed.createComponent(AdminComponent);
     const adminComp = adminFixture.componentInstance;
     adminFixture.detectChanges();
+    httpMock.expectOne((r) => r.url === '/api/v1/campi').flush([]);
     httpMock.expectOne((r) => r.url === '/api/v1/salas').flush([]);
     httpMock.expectOne((r) => r.url === '/api/v1/sugestoes').flush([]);
-    httpMock.expectOne('/api/v1/equipamentos').flush([]);
     adminFixture.detectChanges();
-    expect(adminFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Nenhuma sala cadastrada');
+    expect(adminFixture.nativeElement.querySelector('.sigaas-empty-title')?.textContent).toContain('Nenhuma sala cadastrada');
 
     adminComp.selecionarAba('equipamentos');
     adminFixture.detectChanges();
-    expect(adminFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain('Nenhum equipamento cadastrado');
+    httpMock.expectOne((r) => r.url === '/api/v1/equipamentos').flush([]);
+    adminFixture.detectChanges();
+    expect(adminFixture.nativeElement.querySelector('.sigaas-empty-title')?.textContent).toContain('Nenhum equipamento cadastrado');
 
     adminComp.selecionarAba('alocacao');
     adminFixture.detectChanges();

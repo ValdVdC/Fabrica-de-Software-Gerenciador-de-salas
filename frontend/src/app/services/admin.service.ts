@@ -2,12 +2,14 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap, finalize } from 'rxjs';
 
+export type TipoSalaType = 'regular' | 'laboratorio' | 'auditorio' | 'reuniao';
+
 export interface Sala {
   id: number;
   campus_id: number;
   bloco: string;
   numero: string;
-  tipo: 'regular' | 'laboratorio' | 'auditorio' | 'reuniao';
+  tipo: TipoSalaType;
   capacidade: number;
   turnos_disponiveis: string[];
   ativo: boolean;
@@ -17,7 +19,7 @@ export interface SalaCreate {
   campus_id: number;
   bloco: string;
   numero: string;
-  tipo: string;
+  tipo: TipoSalaType;
   capacidade: number;
   turnos_disponiveis: string[];
 }
@@ -25,7 +27,7 @@ export interface SalaCreate {
 export interface SalaUpdate {
   bloco?: string;
   numero?: string;
-  tipo?: 'regular' | 'laboratorio' | 'auditorio' | 'reuniao';
+  tipo?: TipoSalaType;
   capacidade?: number;
   turnos_disponiveis?: string[];
   ativo?: boolean;
@@ -77,19 +79,21 @@ export class AdminService {
   readonly errorMessage = this._errorMessage.asReadonly();
 
   // prettier-ignore
-  private montarParamsBusca(campusId?: number, q?: string): { params?: HttpParams } {
+  private montarParamsBusca(campusId?: number, q?: string, skip?: number, limit?: number): { params?: HttpParams } {
     let p = new HttpParams();
     if (campusId !== undefined && campusId !== null) {
       if (!Number.isInteger(campusId) || campusId <= 0) throw new Error('Identificador de campus invalido');
       p = p.set('campus_id', campusId.toString());
     }
     if (q?.trim()) p = p.set('q', q.trim());
+    if (skip !== undefined) p = p.set('skip', String(skip));
+    if (limit !== undefined) p = p.set('limit', String(limit));
     return p.keys().length ? { params: p } : {};
   }
 
-  listarSalas(campusId?: number, q?: string): Observable<Sala[]> {
+  listarSalas(campusId?: number, q?: string, skip?: number, limit?: number): Observable<Sala[]> {
     return this.executar(
-      this.http.get<Sala[]>('/api/v1/salas', this.montarParamsBusca(campusId, q)),
+      this.http.get<Sala[]>('/api/v1/salas', this.montarParamsBusca(campusId, q, skip, limit)),
       (dados) => this._salas.set(dados),
     );
   }
@@ -125,9 +129,13 @@ export class AdminService {
     });
   }
 
-  listarEquipamentos(): Observable<Equipamento[]> {
-    return this.executar(this.http.get<Equipamento[]>('/api/v1/equipamentos'), (dados) =>
-      this._equipamentos.set(dados),
+  listarEquipamentos(skip?: number, limit?: number): Observable<Equipamento[]> {
+    return this.executar(
+      this.http.get<Equipamento[]>(
+        '/api/v1/equipamentos',
+        this.montarParamsBusca(undefined, undefined, skip, limit),
+      ),
+      (dados) => this._equipamentos.set(dados),
     );
   }
 
