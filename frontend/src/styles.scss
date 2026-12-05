@@ -2357,3 +2357,9 @@ td.empty-msg {
   font-weight: 600;
   color: var(--text-primary);
 }
+
+.sec-filter-select {
+  min-width: 240px;
+  flex: 1 1 240px;
+  max-width: 320px;
+}

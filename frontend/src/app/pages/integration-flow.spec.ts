@@ -243,18 +243,18 @@ describe('Sprint 09 - Integracao E2E (Golden Path), Isolamento de Perfis e Coere
     const secFixture = TestBed.createComponent(SecretariaComponent);
     const secComp = secFixture.componentInstance;
     secFixture.detectChanges();
-    for (const url of ['/api/v1/cursos', '/api/v1/disciplinas', '/api/v1/turmas', '/api/v1/matriculas']) {
+    for (const url of ['/api/v1/cursos', '/api/v1/disciplinas', '/api/v1/turmas', '/api/v1/matriculas', '/api/v1/usuarios']) {
       httpMock.expectOne((r) => r.url === url).flush([]);
     }
     for (const [aba, msg] of [
       ['cursos', 'Nenhum curso cadastrado'],
       ['disciplinas', 'Nenhuma disciplina cadastrada'],
-      ['turmas', 'Nenhuma turma cadastrada'],
-      ['matriculas', 'Nenhuma matricula registrada'],
+      ['turmas', 'Nenhuma turma encontrada'],
+      ['matriculas', 'Nenhuma matrícula registrada'],
     ] as const) {
       secComp.selecionarAba(aba);
       secFixture.detectChanges();
-      expect(secFixture.nativeElement.querySelector('.empty-msg')?.textContent).toContain(msg);
+      expect(secFixture.nativeElement.querySelector('.sigaas-empty-title')?.textContent).toContain(msg);
     }
 
     // Relatorios (ocupacao e remanejamentos) e Historico
