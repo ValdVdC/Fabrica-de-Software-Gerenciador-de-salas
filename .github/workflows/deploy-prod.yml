@@ -1,0 +1,115 @@
+name: Deploy AWS Production
+
+on:
+  workflow_run:
+    workflows:
+      - "Continuous Integration (CI)"
+    types:
+      - completed
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aws-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    name: Deploy to AWS EC2 (Production)
+    runs-on: ubuntu-latest
+    environment: production
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Preparar credenciais SSH
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.AWS_PROD_HOST }}
+          SSH_USER: ${{ secrets.AWS_PROD_USER }}
+          SSH_PORT: ${{ secrets.AWS_PROD_PORT }}
+          SSH_KEY: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ]; then
+            echo "Erro: secrets AWS_PROD_HOST, AWS_PROD_USER ou AWS_SSH_PRIVATE_KEY nao configurados."
+            exit 1
+          fi
+          PORT="${SSH_PORT:-22}"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Atualizar codigo e subir stack Production + Monitoring na EC2
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.AWS_PROD_HOST }}
+          SSH_USER: ${{ secrets.AWS_PROD_USER }}
+          SSH_PORT: ${{ secrets.AWS_PROD_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          ENV_CONTENT: ${{ secrets.ENV_FILE_PROD }}
+          TARGET_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || 'main' }}
+        run: |
+          set -euo pipefail
+          case "$TARGET_BRANCH" in
+            main|master) ;;
+            *)
+              echo "Erro: branch alvo invalida para producao: ${TARGET_BRANCH}"
+              exit 1
+              ;;
+          esac
+
+          PORT="${SSH_PORT:-22}"
+          TARGET_DIR="${DEPLOY_PATH:-/opt/sigaas/prod}"
+          SSH_OPTS=(-i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+
+          if [ -n "$ENV_CONTENT" ]; then
+            printf '%s\n' "$ENV_CONTENT" | ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" \
+              bash -c 'umask 077 && cat > "$1/.env.tmp" && chmod 600 "$1/.env.tmp" && mv "$1/.env.tmp" "$1/.env"' _ "$TARGET_DIR"
+          fi
+
+          ssh -T "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" bash -s -- "$TARGET_DIR" "$TARGET_BRANCH" <<'EOF'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          BRANCH="$2"
+          cd "$DEPLOY_DIR"
+
+          git fetch origin "$BRANCH"
+          git reset --hard "origin/${BRANCH}"
+
+          docker compose -p sigaas-prod \
+            -f docker/compose/docker-compose.prod.yml \
+            -f docker/compose/docker-compose.monitoring.yml \
+            up -d --build --remove-orphans
+
+          echo "Validando /health/ready na porta 80..."
+          for i in $(seq 1 20); do
+            if curl -fsS "http://127.0.0.1/health/ready"; then
+              echo ""
+              echo "Deploy Production concluido com sucesso."
+              exit 0
+            fi
+            echo "Tentativa ${i}/20 aguardando /health/ready..."
+            sleep 5
+          done
+
+          echo "Erro: /health/ready nao respondeu 200 OK apos 20 tentativas."
+          docker compose -p sigaas-prod \
+            -f docker/compose/docker-compose.prod.yml \
+            -f docker/compose/docker-compose.monitoring.yml \
+            ps
+          exit 1
+          EOF
+
+      - name: Limpar chave SSH temporaria
+        if: always()
+        shell: bash
+        run: |
+          rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts

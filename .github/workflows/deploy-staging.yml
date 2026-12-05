@@ -1,0 +1,111 @@
+name: Deploy AWS Staging
+
+on:
+  workflow_run:
+    workflows:
+      - "Continuous Integration (CI)"
+    types:
+      - completed
+    branches:
+      - staging
+  push:
+    branches:
+      - staging
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aws-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Deploy to AWS EC2 (Staging)
+    runs-on: ubuntu-latest
+    environment: staging
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Preparar credenciais SSH
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.AWS_STAGING_HOST }}
+          SSH_USER: ${{ secrets.AWS_STAGING_USER }}
+          SSH_PORT: ${{ secrets.AWS_STAGING_PORT }}
+          SSH_KEY: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ]; then
+            echo "Erro: secrets AWS_STAGING_HOST, AWS_STAGING_USER ou AWS_SSH_PRIVATE_KEY nao configurados."
+            exit 1
+          fi
+          PORT="${SSH_PORT:-22}"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Atualizar codigo e subir stack Staging na EC2
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.AWS_STAGING_HOST }}
+          SSH_USER: ${{ secrets.AWS_STAGING_USER }}
+          SSH_PORT: ${{ secrets.AWS_STAGING_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          ENV_CONTENT: ${{ secrets.ENV_FILE_STAGING }}
+        run: |
+          set -euo pipefail
+          PORT="${SSH_PORT:-22}"
+          TARGET_DIR="${DEPLOY_PATH:-/opt/sigaas/staging}"
+          SSH_OPTS=(-i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+
+          if [ -n "$ENV_CONTENT" ]; then
+            printf '%s\n' "$ENV_CONTENT" | ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" \
+              bash -c 'umask 077 && cat > "$1/.env.tmp" && chmod 600 "$1/.env.tmp" && mv "$1/.env.tmp" "$1/.env"' _ "$TARGET_DIR"
+          fi
+
+          ssh -T "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" bash -s -- "$TARGET_DIR" <<'EOF'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          cd "$DEPLOY_DIR"
+
+          git fetch origin staging
+          git reset --hard origin/staging
+
+          docker compose -p sigaas-staging -f docker/compose/docker-compose.staging.yml up -d --build --remove-orphans
+          docker compose -p sigaas-staging -f docker/compose/docker-compose.staging.yml exec -T backend python /scripts/seed_db.py || true
+
+          STAGING_PORT="8080"
+          if [ -f .env ]; then
+            ENV_PORT=$(grep -E '^STAGING_PORT=' .env | tail -n 1 | cut -d '=' -f 2- | tr -d '\r"' || true)
+            if [ -n "$ENV_PORT" ]; then
+              STAGING_PORT="$ENV_PORT"
+            fi
+          fi
+
+          echo "Validando /health/ready na porta ${STAGING_PORT}..."
+          for i in $(seq 1 15); do
+            if curl -fsS "http://127.0.0.1:${STAGING_PORT}/health/ready"; then
+              echo ""
+              echo "Deploy Staging concluido com sucesso."
+              exit 0
+            fi
+            echo "Tentativa ${i}/15 aguardando /health/ready..."
+            sleep 4
+          done
+
+          echo "Erro: /health/ready nao respondeu 200 OK apos 15 tentativas."
+          docker compose -p sigaas-staging -f docker/compose/docker-compose.staging.yml ps
+          exit 1
+          EOF
+
+      - name: Limpar chave SSH temporaria
+        if: always()
+        shell: bash
+        run: |
+          rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts

@@ -62,7 +62,21 @@ Este documento e o guia pratico para abertura de novas sessoes com o Antigravity
 ## 3. Fluxo de Execucao Padrao
 
 ```
-[Mensagem do Usuario] -> [Spec / Alinhamento] -> [Branch feat/...] -> [Testes RED] 
-       -> [Codigo GREEN] -> [PR para main] -> [CodeRabbit AI + CI 85%] 
-       -> [Aprovacao Humana] -> [Merge + Auto-Delete] -> [ClickUp Concluido]
+[Mensagem do Usuario] -> [Spec / Alinhamento] -> [Branch feat/...] -> [Testes RED]
+       -> [Codigo GREEN] -> [Debate Adversarial] -> [PR para develop (<= 400 LOC)]
+       -> [CodeRabbit AI + CI >= 85%] -> [Squash & Merge]
+       -> [Promocao develop -> staging -> main] -> [Auto-Deploy AWS] -> [ClickUp Concluido]
 ```
+
+---
+
+## 4. Pipelines de Deploy Automatico AWS (Staging e Producao)
+
+Os deploys na EC2 AWS sao automatizados via GitHub Actions utilizando **GitHub Environments** e conexao SSH segura:
+
+| Pipeline | Gatilho | Environment | Secrets Obrigatorios (e Opcionais) | Compose / Portas | Validacao |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `.github/workflows/deploy-staging.yml` | `workflow_run` (`Continuous Integration (CI)` verde em `staging`), `push` em `staging` ou `workflow_dispatch` | `staging` | `AWS_STAGING_HOST`, `AWS_STAGING_USER`, `AWS_STAGING_PORT` (padrao `22`), `AWS_SSH_PRIVATE_KEY` (opcionais: `DEPLOY_PATH` padrao `/opt/sigaas/staging`, `ENV_FILE_STAGING`) | `docker/compose/docker-compose.staging.yml` (`-p sigaas-staging`, Nginx na porta `STAGING_PORT` / `8080`) | `curl -fsS http://127.0.0.1:${STAGING_PORT}/health/ready` (com retry) |
+| `.github/workflows/deploy-prod.yml` | `workflow_run` (`Continuous Integration (CI)` verde em `main` ou `master`) ou `workflow_dispatch` | `production` (Required Reviewers / Gate 2) | `AWS_PROD_HOST`, `AWS_PROD_USER`, `AWS_PROD_PORT` (padrao `22`), `AWS_SSH_PRIVATE_KEY` (opcionais: `DEPLOY_PATH` padrao `/opt/sigaas/prod`, `ENV_FILE_PROD`) | `docker/compose/docker-compose.prod.yml` + `docker/compose/docker-compose.monitoring.yml` (`-p sigaas-prod`, Nginx `:80`, Zabbix `:8081`, Grafana `:3000`) | `curl -fsS http://127.0.0.1/health/ready` (com retry) |
+
+Para o passo a passo completo de provisionamento EC2, Security Groups, chaves SSH, `.env`, Zabbix, Grafana e Postman/Newman, consulte `docs/manuais/guia-devops-aws-usuario.md`.
