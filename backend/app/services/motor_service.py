@@ -231,7 +231,10 @@ class MotorAlocacaoService:
         dir_motor = self._obter_diretorio_motor()
         is_windows = platform.system() == "Windows"
         ext = ".dll" if is_windows else ".so"
-        env_path = os.environ.get("MOTOR_LIB_PATH", "").strip()
+        env_path = (
+            os.environ.get("MOTOR_ALOCACAO_LIB_PATH", "").strip()
+            or os.environ.get("MOTOR_LIB_PATH", "").strip()
+        )
         self.lib_path = Path(env_path) if env_path else (dir_motor / f"motor_alocacao{ext}")
 
         if is_windows and hasattr(os, "add_dll_directory"):

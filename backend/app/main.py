@@ -2,14 +2,20 @@
 Ponto de entrada do FastAPI para o SIGAAS.
 """
 
-from fastapi import Depends, FastAPI
+import logging
+from pathlib import Path
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from fastapi import Depends, FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.db.session import get_db
 from app.api.v1.api import api_router
+
+logger = logging.getLogger(__name__)
 
 API_DESCRIPTION = (
     "API REST oficial do Sistema Integrado de Gestao Academica e Alocacao de Salas com IA (SIGAAS). "
@@ -60,7 +66,7 @@ app = FastAPI(
 # Configuração de CORS para consumo pelo Angular SPA
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200", "http://localhost:8000"],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -95,6 +101,55 @@ def health_check(db: Session = Depends(get_db)):
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "database": db_status,
+    }
+
+
+def _obter_alembic_head_esperado() -> str | None:
+    backend_dir = Path(__file__).resolve().parent.parent
+    alembic_ini = backend_dir / "alembic.ini"
+    cfg = Config(str(alembic_ini))
+    cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+    return ScriptDirectory.from_config(cfg).get_current_head()
+
+
+@app.get("/health/ready", tags=["Health"])
+def readiness_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        logger.warning("Readiness check falhou na conexao com o banco: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "not_ready", "database": "disconnected", "alembic_head": None},
+        )
+
+    try:
+        expected_head = _obter_alembic_head_esperado()
+        current_rev = db.execute(
+            text("SELECT version_num FROM alembic_version LIMIT 1")
+        ).scalar_one_or_none()
+    except Exception as exc:
+        logger.warning("Readiness check falhou ao verificar Alembic: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "not_ready", "database": "connected", "alembic_head": None},
+        )
+
+    if not expected_head or current_rev != expected_head:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "not_ready",
+                "database": "connected",
+                "alembic_head": current_rev,
+                "expected_head": expected_head,
+            },
+        )
+
+    return {
+        "status": "ready",
+        "database": "connected",
+        "alembic_head": current_rev,
     }
 
 
