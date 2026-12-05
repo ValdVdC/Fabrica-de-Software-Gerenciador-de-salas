@@ -1,9 +1,13 @@
 FROM python:3.12-slim
 
 WORKDIR /app
+ENV PYTHONPATH=/app \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     cron \
+    procps \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt requirements.txt

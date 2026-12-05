@@ -1,0 +1,132 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sigaas_postgres_staging
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB obrigatoria}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER obrigatoria}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obrigatoria}
+    volumes:
+      - db_data_staging:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER obrigatoria} -d ${POSTGRES_DB:?POSTGRES_DB obrigatoria}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: docker/backend/Dockerfile
+    container_name: sigaas_backend_staging
+    restart: unless-stopped
+    environment:
+      - ENVIRONMENT=staging
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:?POSTGRES_DB obrigatoria}
+      - POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER obrigatoria}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obrigatoria}
+      - DATABASE_URL=postgresql+psycopg2://${POSTGRES_USER:?POSTGRES_USER obrigatoria}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obrigatoria}@db:5432/${POSTGRES_DB:?POSTGRES_DB obrigatoria}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY obrigatoria}
+      - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS obrigatoria}
+      - MOTOR_ALOCACAO_LIB_PATH=/opt/sigaas/motor_alocacao.so
+      - RUN_MIGRATIONS_ON_STARTUP=${RUN_MIGRATIONS_ON_STARTUP:-true}
+      - UVICORN_WORKERS=${UVICORN_WORKERS:-1}
+      - OMP_NUM_THREADS=${OMP_NUM_THREADS:-2}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - frontend_net
+      - backend_net
+      - monitoring_net
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: docker/frontend/Dockerfile
+    container_name: sigaas_frontend_staging
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${STAGING_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - frontend_net
+      - monitoring_net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  cron:
+    build:
+      context: ../..
+      dockerfile: docker/cron/Dockerfile
+    container_name: sigaas_cron_staging
+    restart: unless-stopped
+    environment:
+      - ENVIRONMENT=staging
+      - POSTGRES_HOST=db
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:?POSTGRES_DB obrigatoria}
+      - POSTGRES_USER=${POSTGRES_USER:?POSTGRES_USER obrigatoria}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obrigatoria}
+      - DATABASE_URL=postgresql+psycopg2://${POSTGRES_USER:?POSTGRES_USER obrigatoria}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obrigatoria}@db:5432/${POSTGRES_DB:?POSTGRES_DB obrigatoria}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY obrigatoria}
+      - PYTHONPATH=/app
+      - TZ=${TZ:-America/Sao_Paulo}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - cron_logs_staging:/var/log
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x cron >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - backend_net
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+networks:
+  frontend_net:
+    driver: bridge
+  backend_net:
+    driver: bridge
+    internal: true
+  monitoring_net:
+    driver: bridge
+
+volumes:
+  db_data_staging:
+  cron_logs_staging:

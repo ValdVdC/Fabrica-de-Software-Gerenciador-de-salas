@@ -53,6 +53,16 @@ def run_migrations_online() -> None:
         is_postgres = connection.dialect.name == "postgresql"
         if is_postgres:
             connection.execute(text("SELECT pg_advisory_lock(734201)"))
+            connection.execute(
+                text(
+                    "CREATE TABLE IF NOT EXISTS alembic_version ("
+                    "version_num VARCHAR(64) NOT NULL, "
+                    "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))"
+                )
+            )
+            connection.execute(
+                text("ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(64)")
+            )
             connection.commit()
         try:
             context.configure(
