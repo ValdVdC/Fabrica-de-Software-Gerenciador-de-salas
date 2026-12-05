@@ -1188,13 +1188,69 @@ td.empty-msg {
 }
 
 /* Login */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--bg-app);
+}
+
 .login-box {
-  max-width: 460px;
-  margin: 4rem auto;
+  width: 100%;
+  max-width: 440px;
   padding: var(--space-8);
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
+}
+
+.login-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.login-brand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--navy-50);
+  color: var(--navy-500);
+  flex-shrink: 0;
+}
+
+.login-header h1 {
+  margin: 0 0 var(--space-1);
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.login-header .desc {
+  margin: 0;
+}
+
+.login-form,
+.login-form .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.login-form .form-group {
+  gap: var(--space-1);
+}
+
+.login-submit {
+  width: 100%;
+  justify-content: center;
+  margin-top: var(--space-2);
 }
 
 /* Dashboard Consolidado */
@@ -1212,11 +1268,129 @@ td.empty-msg {
   flex-wrap: wrap;
 }
 
+.dashboard-header h1,
 .dashboard-header h2 {
   font-size: 1.375rem;
   font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: var(--space-1);
+  margin: 0 0 var(--space-1);
+}
+
+.dashboard-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.dashboard-campus-select {
+  min-width: 240px;
+}
+
+.dashboard-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.is-spinning {
+  animation: sigaas-spin 1s linear infinite;
+}
+
+@keyframes sigaas-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.kpi-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
+
+.kpi-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.kpi-sublabel {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.dashboard-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--navy-500);
+  text-decoration: none;
+}
+
+.dashboard-link:hover {
+  color: var(--navy-600);
+  text-decoration: underline;
+}
+
+.sugestoes-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.sugestoes-summary-header h2,
+.chart-card h2,
+.table-card-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.skeleton-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 112px;
+}
+
+.skeleton-line {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--slate-200);
+  animation: sigaas-pulse 1.5s ease-in-out infinite;
+}
+
+.skeleton-sm {
+  width: 45%;
+  height: 14px;
+}
+
+.skeleton-lg {
+  width: 35%;
+  height: 28px;
+}
+
+.skeleton-md {
+  width: 60%;
+  height: 14px;
+}
+
+@keyframes sigaas-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
 
 .dashboard-filter {
@@ -1263,7 +1437,7 @@ td.empty-msg {
 
 .bar-row {
   display: grid;
-  grid-template-columns: 110px 1fr 42px;
+  grid-template-columns: 110px 1fr 78px;
   align-items: center;
   gap: 0.65rem;
 }
@@ -1361,7 +1535,7 @@ td.empty-msg {
   }
 
   .bar-row {
-    grid-template-columns: 95px 1fr 36px;
+    grid-template-columns: 95px 1fr 72px;
   }
 
   input,
