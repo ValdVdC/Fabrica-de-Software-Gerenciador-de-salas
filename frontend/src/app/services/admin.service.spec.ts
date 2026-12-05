@@ -237,4 +237,55 @@ describe('AdminService', () => {
     ]);
     expect(service.usuarios().length).toBe(1);
   });
+
+  it('suporta paginacao, criacao, consulta e atualizacao de usuarios', () => {
+    service.listarUsuarios(2, 'ana', 20, 21).subscribe();
+    const reqList = httpMock.expectOne(
+      (r) =>
+        r.url === '/api/v1/usuarios' &&
+        r.params.get('campus_id') === '2' &&
+        r.params.get('q') === 'ana' &&
+        r.params.get('skip') === '20' &&
+        r.params.get('limit') === '21',
+    );
+    reqList.flush([]);
+
+    const novo = {
+      id: 8,
+      campus_id: 2,
+      nome: 'Ana Silva',
+      email: 'ana@sigaas.edu',
+      perfil: 'professor',
+      ativo: true,
+    };
+    service
+      .criarUsuario({
+        campus_id: 2,
+        nome: 'Ana Silva',
+        email: 'ana@sigaas.edu',
+        perfil: 'professor',
+        senha: 'secret123',
+      })
+      .subscribe();
+    const reqPost = httpMock.expectOne('/api/v1/usuarios');
+    expect(reqPost.request.method).toBe('POST');
+    reqPost.flush(novo);
+    expect(service.usuarios().some((u) => u.id === 8)).toBeTrue();
+
+    service.atualizarUsuario(8, { ativo: false }).subscribe();
+    const reqPatch = httpMock.expectOne('/api/v1/usuarios/8');
+    expect(reqPatch.request.method).toBe('PATCH');
+    reqPatch.flush({ ...novo, ativo: false });
+    expect(service.usuarios().find((u) => u.id === 8)?.ativo).toBeFalse();
+
+    service.obterUsuario(8).subscribe((u) => expect(u.id).toBe(8));
+    const reqGet = httpMock.expectOne('/api/v1/usuarios/8');
+    expect(reqGet.request.method).toBe('GET');
+    reqGet.flush(novo);
+
+    expect(() => service.obterUsuario(0)).toThrowError('Identificador de usuario invalido');
+    expect(() => service.atualizarUsuario(-1, { ativo: false })).toThrowError(
+      'Identificador de usuario invalido',
+    );
+  });
 });

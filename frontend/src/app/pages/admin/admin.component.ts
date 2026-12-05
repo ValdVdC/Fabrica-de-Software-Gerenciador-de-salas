@@ -10,6 +10,7 @@ import { AlocacaoTabComponent } from './tabs/alocacao-tab.component';
 import { EquipamentosTabComponent } from './tabs/equipamentos-tab.component';
 import { RemanejamentoTabComponent } from './tabs/remanejamento-tab.component';
 import { SalasTabComponent } from './tabs/salas-tab.component';
+import { UsuariosCampiTabComponent } from './tabs/usuarios-campi-tab.component';
 
 @Component({
   selector: 'app-admin',
@@ -21,6 +22,7 @@ import { SalasTabComponent } from './tabs/salas-tab.component';
     EquipamentosTabComponent,
     AlocacaoTabComponent,
     RemanejamentoTabComponent,
+    UsuariosCampiTabComponent,
   ],
   // prettier-ignore
   template: `
@@ -42,6 +44,7 @@ import { SalasTabComponent } from './tabs/salas-tab.component';
             <span class="tab-badge" data-testid="remanejamento-badge">{{ sugestoesPendentesCount() }}</span>
           }
         </button>
+        <button type="button" [class.active]="abaAtiva() === 'usuarios'" (click)="selecionarAba('usuarios')">{{ isAdmin() ? 'Usuários & Campi' : 'Usuários' }}</button>
         <button type="button" [class.active]="abaAtiva() === 'resumo'" (click)="selecionarAba('resumo')">Resumo &amp; Métricas</button>
       </nav>
 
@@ -68,6 +71,10 @@ import { SalasTabComponent } from './tabs/salas-tab.component';
         <app-remanejamento-tab [campusId]="campusId()" [podeGerenciar]="podeGerenciar()" />
       }
 
+      @if (abaAtiva() === 'usuarios') {
+        <app-usuarios-campi-tab [campusId]="campusId()" />
+      }
+
       @if (abaAtiva() === 'resumo') {
         <div class="stats-grid">
           <div class="stat-card"><span class="stat-label">Total de Salas</span><span class="stat-value tabular-nums">{{ totalSalas() }}</span><small>Espacos fisicos ativos</small></div>
@@ -89,9 +96,9 @@ export class AdminComponent implements OnInit {
   readonly campusService = inject(CampusService);
   readonly iaService = inject(IaService);
 
-  readonly abaAtiva = signal<'salas' | 'equipamentos' | 'alocacao' | 'remanejamento' | 'resumo'>(
-    'salas',
-  );
+  readonly abaAtiva = signal<
+    'salas' | 'equipamentos' | 'alocacao' | 'remanejamento' | 'usuarios' | 'resumo'
+  >('salas');
   readonly podeGerenciar = computed(() => this.authService.canManageCampus());
   readonly isAdmin = computed(() => this.authService.isAdminOnly());
   readonly campusId = signal(0);
@@ -142,7 +149,9 @@ export class AdminComponent implements OnInit {
     }
   }
 
-  selecionarAba(aba: 'salas' | 'equipamentos' | 'alocacao' | 'remanejamento' | 'resumo'): void {
+  selecionarAba(
+    aba: 'salas' | 'equipamentos' | 'alocacao' | 'remanejamento' | 'usuarios' | 'resumo',
+  ): void {
     this.abaAtiva.set(aba);
     this.iaService.limparMensagens();
     this.alocacaoService.limparMensagens();
