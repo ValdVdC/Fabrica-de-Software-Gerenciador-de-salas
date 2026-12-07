@@ -113,15 +113,14 @@ services:
           memory: 256M
 
   grafana:
-    image: grafana/grafana-oss:11.3.0
+    image: grafana/grafana-oss:13.0.2@sha256:5dad0df181cb644a14e13617b913b261a54f7d4fd4510721dba420929f35bea2
     container_name: sigaas_grafana
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD obrigatoria}
       GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_INSTALL_PLUGINS: alexanderzobnin-zabbix-app
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: alexanderzobnin-zabbix-datasource
+      GF_PLUGINS_PREINSTALL_SYNC: "alexanderzobnin-zabbix-app@6.12.0"
       POSTGRES_DB: ${POSTGRES_DB:-gestao_salas}
       POSTGRES_RO_USER: ${POSTGRES_RO_USER:-sigaas_ro}
       POSTGRES_RO_PASSWORD: ${POSTGRES_RO_PASSWORD:?POSTGRES_RO_PASSWORD obrigatoria}
