@@ -1,13 +1,6 @@
 name: Deploy AWS Staging
 
 on:
-  workflow_run:
-    workflows:
-      - "Continuous Integration (CI)"
-    types:
-      - completed
-    branches:
-      - staging
   push:
     branches:
       - staging
@@ -25,10 +18,7 @@ jobs:
     name: Deploy to AWS EC2 (Staging)
     runs-on: ubuntu-latest
     environment: staging
-    if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      github.event_name == 'push' ||
-      github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/staging'
 
     steps:
       - name: Preparar credenciais SSH
